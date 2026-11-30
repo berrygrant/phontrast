@@ -1,11 +1,12 @@
-# Regression test: rank_contrasts() reproduces the published calibration of the
-# ranking protocol (Berry, under review, Sec. VII A) on the 45 Peterson--Barney
-# F1 x F2 vowel pairs. The fixtures and their provenance are described in
-# fixtures/README.md. The paper computed sqrt(JSD) with the legacy
-# (self-normalized) kernel estimator at the plug-in bandwidth, and the
-# bandwidth check at half and twice one diagonal Scott bandwidth selected on
-# the pooled pair; phontrast 2.5.0's Monte-Carlo estimator put 20 pairs at the
-# ceiling instead of 23 and set no pair aside.
+# Regression test: the explicit legacy path of rank_contrasts(),
+# estimator = recommended_estimator(2, method = "legacy"), reproduces
+# phontrast 2.5.1 on the 45 Peterson--Barney F1 x F2 vowel pairs: the outcome
+# and per-pair values of the JASA-era ranking protocol (JASA-14548R1,
+# Sec. VII A; rejected 2026-11-28, superseded). 2.5.1 computed sqrt(JSD) with
+# the legacy (self-normalized) kernel estimator at the plug-in bandwidth, and
+# the bandwidth check at half and twice one diagonal Scott bandwidth selected
+# on the pooled pair. The fixtures and their provenance are described in
+# fixtures/README.md. The 2.6.0 default (mc) is tested in test-pb52-mc.R.
 
 pb52_tokens <- utils::read.csv(
   test_path("fixtures", "pb52_f1f2.csv"),
@@ -25,17 +26,17 @@ pb52_stacked <- do.call(rbind, lapply(seq_len(nrow(pb52_paper)), function(i) {
   d
 }))
 
-pb52_ranking <- rank_contrasts(pb52_stacked, c("f1", "f2"), "vowel", "pair")
+pb52_ranking <- legacy_rank(pb52_stacked, c("f1", "f2"), "vowel", "pair")
 pb52_merged <- merge(as.data.frame(pb52_ranking), pb52_paper, by = "group")
 
-test_that("the PB52 fixtures are the paper's 45 pairs of 152 tokens", {
+test_that("the PB52 legacy fixtures are the 45 pairs of 152 tokens", {
   expect_equal(nrow(pb52_tokens), 1520L)
   expect_true(all(table(pb52_tokens$vowel) == 152L))
   expect_equal(nrow(pb52_paper), 45L)
   expect_equal(nrow(pb52_merged), 45L)
 })
 
-test_that("rank_contrasts() reproduces the paper's PB52 outcome", {
+test_that("the legacy path reproduces the 2.5.1 PB52 outcome", {
   r <- pb52_ranking
   p <- attr(r, "protocol")
   expect_identical(p$estimator$method, "legacy")
@@ -52,7 +53,7 @@ test_that("rank_contrasts() reproduces the paper's PB52 outcome", {
   expect_true(all(r$flag_licensed))
 })
 
-test_that("rank_contrasts() reproduces the paper's PB52 per-pair values", {
+test_that("the legacy path reproduces the 2.5.1 PB52 per-pair values", {
   m <- pb52_merged
   lg <- function(x) as.character(x) %in% c("TRUE", "True")
   # step 1: sqrt(JSD), shared mass, and Pillai on the same tokens

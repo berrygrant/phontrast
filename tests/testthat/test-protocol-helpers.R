@@ -46,37 +46,63 @@ test_that("percentile_rank() validates its inputs", {
 
 # ---- recommended_estimator() -------------------------------------------------
 
-test_that("recommended_estimator() follows the three Table III tiers", {
-  # the study's estimator at every dimensionality: legacy, pooled evaluation,
-  # no leave-one-out, and the pooled Scott bandwidth for the bandwidth check
+test_that("recommended_estimator() defaults to the Monte-Carlo estimator", {
   for (d in c(1, 2, 4, 8, 13, 32)) {
     est <- recommended_estimator(d)
+    expect_identical(est$method, "mc")
+    expect_true(est$loo)
+    expect_null(est$eval_n)
+    expect_identical(est$bracket_bw, "same")
+    # calibrated at d = 2 only: the mc evidence is two-dimensional
+    expect_identical(est$calibrated, d == 2)
+  }
+  low <- recommended_estimator(2)
+  expect_identical(low$bw, "Hpi")
+  expect_identical(low$engine, "ks")
+  expect_identical(low$calibrated_at, 2L)
+  expect_identical(recommended_estimator(4)$tier, low$tier)
+  expect_identical(recommended_estimator(1)$tier, low$tier)
+  high <- recommended_estimator(5)
+  expect_identical(high$bw, "scott.diag")
+  expect_identical(high$engine, "fast_diag")
+  expect_length(high$calibrated_at, 0L)
+  expect_identical(recommended_estimator(64)$tier, high$tier)
+  expect_identical(recommended_estimator(64)$d, 64L)
+})
+
+test_that("recommended_estimator(method = 'legacy') returns the 2.5.1 settings", {
+  # the settings phontrast 2.5.1 returned at every dimensionality: legacy,
+  # pooled evaluation, no leave-one-out, the pooled Scott bandwidth bracket
+  for (d in c(1, 2, 4, 8, 13, 32)) {
+    est <- recommended_estimator(d, method = "legacy")
     expect_identical(est$method, "legacy")
     expect_identical(est$eval_on, "pooled")
     expect_false(est$loo)
     expect_identical(est$bracket_bw, "scott.pooled")
+    expect_false(est$calibrated)
   }
 
-  low <- recommended_estimator(2)
+  low <- recommended_estimator(2, method = "legacy")
   expect_identical(low$bw, "Hpi")
   expect_identical(low$engine, "ks")
   expect_null(low$eval_n)
-  expect_identical(recommended_estimator(4)$tier, low$tier)
+  expect_identical(low$calibrated_at, c(2L, 4L))
+  expect_identical(recommended_estimator(4, method = "legacy")$tier, low$tier)
 
-  mid <- recommended_estimator(8)
+  mid <- recommended_estimator(8, method = "legacy")
   expect_identical(mid$bw, "scott.diag")
   expect_identical(mid$engine, "fast_diag")
   expect_identical(mid$eval_n, 200L)
-  # untabulated dimensionalities take the next higher calibrated row
-  expect_identical(recommended_estimator(5)$tier, mid$tier)
-  expect_identical(recommended_estimator(13)$tier, mid$tier)
+  expect_identical(recommended_estimator(5, method = "legacy")$tier, mid$tier)
+  expect_identical(recommended_estimator(13, method = "legacy")$tier, mid$tier)
 
-  high <- recommended_estimator(32)
+  high <- recommended_estimator(32, method = "legacy")
   expect_identical(high$bw, "scott.diag")
   expect_identical(high$engine, "fast_diag")
   expect_identical(high$eval_n, 200L)
-  expect_identical(recommended_estimator(14)$tier, high$tier)
-  expect_identical(recommended_estimator(64)$d, 64L)
+  expect_identical(recommended_estimator(14, method = "legacy")$tier, high$tier)
+
+  expect_error(recommended_estimator(2, method = "kde"), "should be one of")
 })
 
 test_that("recommended_estimator() settings are accepted by jsd_kde_nd()", {
@@ -90,6 +116,12 @@ test_that("recommended_estimator() settings are accepted by jsd_kde_nd()", {
   est <- recommended_estimator(8)
   expect_no_error(
     jsd_kde_nd(d, c("f1", "f2"), "vowel", bw = est$bw, engine = est$engine,
+               eval_n = est$eval_n, loo = est$loo)
+  )
+  est <- recommended_estimator(2, method = "legacy")
+  expect_no_error(
+    jsd_kde_nd(d, c("f1", "f2"), "vowel", method = est$method, bw = est$bw,
+               engine = est$engine, eval_on = est$eval_on,
                eval_n = est$eval_n, loo = est$loo)
   )
 })
