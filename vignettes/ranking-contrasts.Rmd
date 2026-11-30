@@ -43,7 +43,7 @@ wrong.
 - **They differ in covariance, form two clusters, or are skewed.** Pillai cannot
   tell the levels apart at any sample size (between 0.47 and 0.54), because it
   reads only the means. $\sqrt{JSD}$ can: at 100 tokens per vowel, 0.78 to 0.90,
-  0.78 to 0.94, and 0.57 to 0.67. The Gaussian Bhattacharyya distance tracks a
+  0.77 to 0.94, and 0.57 to 0.66. The Gaussian Bhattacharyya distance tracks a
   difference in covariance, but not two clusters or skew.
 
 So which measure should rank depends on how the vowels differ. Pillai is the
