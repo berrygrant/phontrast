@@ -1,3 +1,111 @@
+# phontrast 2.6.0
+
+## `rank_contrasts()` runs on the Monte-Carlo estimator and is deprecated
+
+**`rank_contrasts()` results change relative to 2.5.1.** It now runs on
+phontrast's consistent estimator (`method = "mc"`) and applies only thresholds
+that trace to evidence on that estimator. Through 2.5.1 it ran on
+`method = "legacy"`, for one reason: to reproduce the calibration of the
+JASA-era simulation study, whose floors, 0.25 flag margin, 0.99 ceiling, and
+bandwidth check were set on that estimator. That study was rejected
+(2026-11-28), and its calibration is superseded. `legacy` converges to a
+different, lower quantity than the continuous JSD (at a best possible accuracy
+of 0.739, the true sqrt(JSD) is 0.496 and the legacy limit 0.398), and
+`rank_contrasts()` reported a different sqrt(JSD) from `phontrast()` for the
+same tokens. Both now agree.
+
+What changes for a `rank_contrasts()` user (defaults; `d` is the number of
+features):
+
+- **Estimator.** `recommended_estimator(d)` returns the Monte-Carlo settings:
+  each category's plug-in bandwidth (`Hpi`) with the `"ks"` engine at
+  `d <= 4` (diagonal Scott and `"fast_diag"` above), every token evaluated,
+  and the partial leave-one-out correction. These are the settings of the
+  two-dimensional evidence; only `d = 2` is marked `calibrated`.
+- **Ceiling: 0.98** (was 0.99). It is the true sqrt(JSD) of the most distinct
+  level the evidence simulated; nothing beyond it was simulated.
+- **Rank floor: 50 tokens per category at `d = 2`** (the same value, re-derived
+  on mc). **No sqrt(JSD) rank is licensed at any other `d`, `d = 1`
+  included** (2.5.1: 50 at `d = 1`, 200 at `d = 3, 4`, 500 at `d = 5` to `8`):
+  there is no Monte-Carlo evidence there, so `rank_basis` is `"pillai"`.
+- **No flag.** The 0.25 margin was calibrated on a legacy null, so on mc `flag`
+  is `NA` and `flag_licensed` `FALSE` for every speaker; `rank_diff` is still
+  reported. A `margin` passed on mc is not applied.
+- **Bandwidth check.** It re-estimates sqrt(JSD) at half and twice each
+  category's own bandwidth (`estimator$bracket_bw = "same"`, the design of the
+  bandwidth evidence; 2.5.1 used one pooled diagonal Scott bandwidth) and
+  reports `bw_shift`, but sets nothing aside: `set_aside` and `sign_change` are
+  `NA`, since the set-aside rule used the uncalibrated margin.
+- No warning when fewer than eight speakers are ranked (that number came from
+  the superseded study).
+- A message names what `rank_contrasts()` did not decide and why.
+- `margin` and `ceiling` default to `NULL`: the value that goes with the
+  estimator.
+- A hand-built `estimator` list without `method` now takes `"mc"` (2.5.1:
+  `"legacy"`).
+- On the 45 Peterson--Barney pairs: 25 pairs beyond the 0.98 ceiling and 20
+  ranked (2.5.1: 23 at 0.99 and 22 ranked), none flagged, none set aside
+  (2.5.1: ɝ--u).
+
+The thresholds trace to the two-dimensional simulation files of the lab
+repository (`berrygrant/lab-agents` at commit `91182f09`,
+`projects/p-phontrast-methods/analysis/labphon_sim/output/`):
+`summary_d2.csv` (rank floor, ceiling), `resolving_power_d2.csv` (ceiling),
+`bandwidth_d2.csv` (bandwidth check), and `selfcorrection_d2.csv` (the
+leave-one-out correction). The Evidence section of `?rank_contrasts` and the
+comments in `R/rank_contrasts.R` give the rows.
+
+**Deprecated:** `rank_contrasts()` and `protocol_floors()` warn and will be
+removed in a future release; `plot_rank_agreement()` and the `print()`,
+`plot()`, and `autoplot()` methods for rankings go with them. The same
+evidence shows that which measure should rank speakers depends on how the
+categories differ: Pillai separates differences in means with about half the
+tokens sqrt(JSD) needs, but has no resolving power for differences in
+covariance, two clusters, or skew, where sqrt(JSD) has. A one-call procedure
+that ranks by one and checks against the other needs a calibrated threshold
+for the check, and none exists on the Monte-Carlo estimator. Use
+`phontrast()` for the measures, `percentile_rank()` for the ranks, and
+`inspect_contrast()` for a contrast across bandwidths; the vignette "Ranking
+speakers' contrasts" shows how.
+
+**To reproduce 2.5.1 output,** pass the legacy settings:
+`rank_contrasts(data, features, category_col, group_col, estimator = recommended_estimator(length(features), method = "legacy"))`.
+That path applies all of 2.5.1's thresholds (its floors, the 0.25 margin, the
+0.99 ceiling, the pooled-Scott bandwidth check, and the small-set warning) and
+reproduces the 2.5.1 Peterson--Barney ranking to floating-point precision
+(tested). The archived release, <https://doi.org/10.5281/zenodo.23227434>, and
+`remotes::install_github("berrygrant/phontrast@v2.5.1")` keep 2.5.1 itself.
+
+## Other changes
+
+- `recommended_estimator(d, method = c("mc", "legacy"))` gains `method`. The
+  default changes from the legacy to the Monte-Carlo settings, so code that
+  passes `recommended_estimator(d)` to `phontrast()` or `jsd_kde_nd()` now gets
+  the Monte-Carlo estimator; `method = "legacy"` returns the 2.5.1 list
+  unchanged. A new element, `calibrated`, is `TRUE` only for the Monte-Carlo
+  settings at `d = 2`.
+- `protocol_floors(d, method = c("mc", "legacy"))` gains `method` and returns
+  `calibrated`.
+- `inspect_contrast()` accepts a data frame of tokens: name the displayed
+  `features`, the `category_col`, and optionally `group_col` and `group`,
+  `metric_features`, `estimator`, and `eval_seed`. On a ranking its panels
+  scale the ranking's bracket bandwidth, so on mc the x1 panel repeats the
+  reported estimate. `group` now defaults to `NULL`.
+- `plot_rank_agreement()` draws no inspection band on an mc ranking and marks
+  its speakers "no flag (mc)"; legacy rankings plot as in 2.5.1.
+- The help for `method = "legacy"` in `jsd_kde_nd()` and its siblings says
+  that it converges to a different quantity from the continuous JSD and is
+  kept only to reproduce results from 2.5.1 and earlier.
+- The vignette "Ranking speakers by Jensen-Shannon distance and checking Pillai
+  agreement" (`jasa-protocol`) is replaced by "Ranking speakers' contrasts"
+  (`ranking-contrasts`).
+- `citation("phontrast")` cites the package release alone; the entry for the
+  JASA manuscript, which described it as under review, is removed.
+- Tests: `test-pb52-mc.R` checks `rank_contrasts()` on mc against the lab's
+  mc rerun of the Peterson--Barney pairs (fixture
+  `pb52_mc_per_pair.csv`); `test-pb52-legacy.R` (formerly
+  `test-pb52-calibration.R`) checks that the legacy path reproduces 2.5.1.
+
 # phontrast 2.5.1
 
 ## `rank_contrasts()` now reproduces the published calibration

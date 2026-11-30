@@ -23,3 +23,11 @@ test_that("citation metadata matches the installed package release", {
   }
   expect_identical(unname(citation_entry$doi), expected_doi)
 })
+
+test_that("the citation is the package release alone", {
+  # The JASA manuscript the 2.5.x protocol came from was rejected
+  # (2026-11-28); from 2.6.0 the package is cited on its own.
+  cit <- utils::citation("phontrast")
+  expect_length(cit, 1L)
+  expect_false(grepl("under review", format(cit, style = "text"), ignore.case = TRUE))
+})

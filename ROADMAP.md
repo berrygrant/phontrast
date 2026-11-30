@@ -4,7 +4,7 @@ phontrast grew out of `phonJSD`, a package focused on Jensen-Shannon
 divergence, and was reoriented into a general toolkit for computing and
 comparing multiple phonological category **contrast and separation metrics**.
 This document records where it is and where it is headed. Last revised for
-2.5.1.
+2.6.0.
 
 ## Shipped — the 2.x series
 
@@ -22,6 +22,7 @@ architectural steps that remain are listed under *3.0.0* below.
 | 2.4.0 / 2.4.1 | Version-aware `inst/CITATION`, `CITATION.cff`, Zenodo DOIs per release; cross-BLAS robustness of the proportion-standardized Pillai guard (CRAN tests-MKL). | — |
 | 2.5.0 | The measurement protocol of the JASA simulation study (Sec. VII.A) in one call: `rank_contrasts()` with `percentile_rank()`, `protocol_floors()`, `recommended_estimator()`, `plot_rank_agreement()` (`plot()` on the ranking), and `inspect_contrast()`; `bw_scale` across the kernel path; the kernel family (JSD, overlap, total variation, kernel Bhattacharyya / Hellinger) scored on one shared density per comparison; opt-in `"tv"`, `"bhattacharyya_kde"`, `"euclidean"` metrics; bundled `vowel_cohort`; protocol vignette. | *Later: additional metrics* (in part) |
 | 2.5.1 | `rank_contrasts()` reproduces the study's published calibration: `recommended_estimator()` carries `method = "legacy"`, `eval_on = "pooled"`, and `bracket_bw = "scott.pooled"`, and the reported √JSD, shared mass, and bandwidth-check bracket run through that estimator; Peterson–Barney regression test; `legacy` help text revised. | — |
+| 2.6.0 | **The ranking recalibrated on the Monte-Carlo estimator** (taken from *Next* in 2.5.1). `recommended_estimator()` and `rank_contrasts()` default to `method = "mc"`, so `rank_contrasts()` and `phontrast()` report the same √JSD. Every threshold applied on mc traces to the two-dimensional mc simulations (`labphon_sim/output/`, lab-agents @ 91182f09): √JSD rank floor 50 at `d = 2`, ceiling 0.98; no flag and no bandwidth set-aside (the 0.25 margin has no mc calibration); no √JSD rank at any other `d`. `rank_contrasts()` and `protocol_floors()` deprecated in favour of `phontrast()` + `percentile_rank()` + `inspect_contrast()` (which accepts a data frame); `estimator = recommended_estimator(d, method = "legacy")` reproduces 2.5.1. Peterson–Barney mc regression test; citation of the package alone. | — |
 
 Two further plan items are in place in substance, if not in the form the
 plan described: the bootstrap resamples every requested metric with uniform
@@ -31,31 +32,25 @@ output carries `orientation`, `separation_value`, and `separation_rank`
 and 2, partially): one internal table names each metric's columns and
 orientation, but adding a metric still touches several places.
 
-## Next — 2.6.x (additive)
+## Next — 2.6.x and 2.7.x
 
-- **Recalibrate the ranking protocol on the Monte-Carlo estimator.**
-  `rank_contrasts()` runs on `method = "legacy"` because the study calibrated
-  the protocol's floors, 0.25 margin, 0.99 ceiling, and bandwidth check on
-  that estimator and never simulated `"mc"`. The rest of the kernel path
-  (`phontrast()`, `jsd_kde_nd()`, ...) defaults to `"mc"`, so the two report
-  different √JSD for the same tokens: on the 45 Peterson–Barney pairs `"mc"`
-  reads up to 0.11 higher, though the two orderings agree (Spearman 0.99, no
-  pair more than two places apart), and three pairs sit at the ceiling under
-  `"legacy"` only. `"mc"` is the consistent estimator of the continuous JSD,
-  the estimand. Rerunning the study's ceiling, floor, and bandwidth-check
-  cells with `method = "mc"` would show whether the thresholds carry over or
-  need values of their own; with that evidence `recommended_estimator()` can
-  move to `"mc"` and the split ends. Results-changing for `rank_contrasts()`,
-  so flagged in NEWS when taken. Kept out of 2.5.1 by decision of 2026-10-07.
 - **The rest of the study's measure set.** SOAM (Wassink 2006; 2-SD ellipses
   on the covariance principal axes, defined at two and three dimensions) and
   APP (Morrison 2008; per-category QDA trained on fresh draws from the fitted
   Gaussians) as opt-in `phontrast()` metrics, so the paper's full seven-measure
   table can be reproduced in-package. APP also covers the "classifier-based
   separability" idea from the earlier roadmap.
-- **Protocol follow-ups.** A report helper that emits the "what to report"
-  block of the protocol vignette as text or a table; several contrasts per
-  speaker in one `rank_contrasts()` call; `summary()` for `phontrast_ranking`.
+- **Remove the deprecated ranking.** `rank_contrasts()`, `protocol_floors()`,
+  `plot_rank_agreement()`, and the `phontrast_ranking` methods, deprecated in
+  2.6.0, go in a later release.
+- **A calibrated check between rankings.** A one-call ranking that reads
+  Pillai for differences in means and √JSD for differences in shape needs a
+  calibrated threshold for when the two disagree: a Monte-Carlo null for the
+  rank difference, which is a new simulation (the per-sample values behind
+  `labphon_sim/` are not committed). With it, a Pillai-first ranking with a
+  √JSD / Gaussian Bhattacharyya disagreement flag could ship under a new name.
+- **Monte-Carlo evidence above two dimensions.** No ordering is calibrated on
+  mc at `d != 2`; floors there need simulations of their own.
 - **Overlap estimator consistency.** `percent_overlap` evaluates the raw
   self-density where JSD and the kernel Bhattacharyya use the partial
   leave-one-out correction. Aligning the three is a results-changing step
@@ -82,8 +77,8 @@ These change internals and remove shims, so they wait for a major version.
 
 - Per release: the Zenodo DOI into `inst/CITATION` and `test-citation.R`,
   the README install pin, and the `CITATION.cff` release date.
-- Replace the "under review" entry in `inst/CITATION` with the published
-  reference once the JASA paper is accepted.
+- `inst/CITATION` cites the package alone (from 2.6.0); add a paper only once
+  a reference for it can be given without superseded claims.
 
 Contributions and suggestions are welcome via
 <https://github.com/berrygrant/phontrast/issues>.

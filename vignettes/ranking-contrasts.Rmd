@@ -1,0 +1,194 @@
+---
+title: "Ranking speakers' contrasts"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Ranking speakers' contrasts}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 6.5,
+  fig.height = 5
+)
+has_ggplot2 <- requireNamespace("ggplot2", quietly = TRUE)
+```
+
+This vignette shows how to rank a set of speakers on one contrast with
+phontrast: measure every speaker with `phontrast()`, put the measures on a
+common rank scale with `percentile_rank()`, and look at a contrast across
+bandwidths with `inspect_contrast()`. It also says what the evidence behind
+phontrast's Monte-Carlo estimator supports, and what it does not.
+
+From phontrast 2.6.0 the one-call `rank_contrasts()` is deprecated; its last
+section shows how to use it for one more release and how to reproduce a
+ranking from phontrast 2.5.1.
+
+## Which measure to rank by
+
+Two-dimensional simulations on phontrast's consistent estimator
+(`method = "mc"`) scored seven measures on four kinds of difference between two
+vowels, at eight levels of separation each and 20 to 500 tokens per vowel (the
+files are listed in the Evidence section of `?rank_contrasts`). For each pair
+of adjacent levels they ask how often a sample from the more distinct level
+reads higher than one from the less distinct level: 0.5 is chance, 1 is never
+wrong.
+
+- **The vowels differ in their means.** Pillai tells adjacent levels apart at
+  least as often as Jensen-Shannon distance ($\sqrt{JSD}$): on the hardest
+  step, 0.935 at 100 tokens per vowel, which $\sqrt{JSD}$ reaches only near 200.
+- **They differ in covariance, form two clusters, or are skewed.** Pillai cannot
+  tell the levels apart at any sample size (between 0.47 and 0.54), because it
+  reads only the means. $\sqrt{JSD}$ can: at 100 tokens per vowel, 0.78 to 0.90,
+  0.78 to 0.94, and 0.57 to 0.67. The Gaussian Bhattacharyya distance tracks a
+  difference in covariance, but not two clusters or skew.
+
+So which measure should rank depends on how the vowels differ. Pillai is the
+more efficient choice for a contrast in the means; $\sqrt{JSD}$ is the one that
+sees a difference in shape. A one-call procedure that ranks by one and checks
+it against the other would need a calibrated threshold for that check, and no
+such threshold exists for the Monte-Carlo estimator. Report both and read them
+together.
+
+The same evidence licenses a $\sqrt{JSD}$ ordering at two dimensions from 50
+tokens per vowel: from there the average $\sqrt{JSD}$ rises at every step
+between levels, in all four kinds of difference. It covers two dimensions only.
+
+## The example cohort
+
+`vowel_cohort` is a simulated twelve-speaker cohort: eight speakers with a
+graded centroid gap, one speaker whose two vowels share a centroid but differ
+in shape (a bimodal "eh"), one speaker with fully separated vowels, and two
+speakers with fewer tokens than the others.
+
+```{r cohort}
+library(phontrast)
+
+head(vowel_cohort)
+table(vowel_cohort$speaker, vowel_cohort$vowel)
+```
+
+## Measuring every speaker
+
+`phontrast()` computes the measures per speaker on the same tokens. Here
+Jensen-Shannon distance (on the Monte-Carlo estimator), Pillai, and the
+Gaussian Bhattacharyya distance:
+
+```{r measure}
+m <- phontrast(
+  vowel_cohort, c("f1", "f2"), "vowel", group_col = "speaker",
+  metrics = c("js_distance", "pillai", "bhattacharyya"),
+  progress = FALSE
+)
+m$n_min <- as.vector(tapply(vowel_cohort$vowel, vowel_cohort$speaker,
+                            function(v) min(table(v)))[m$group])
+m[, c("group", "n_min", "js_distance", "pillai", "bhatt_dist")]
+```
+
+## Ranking
+
+`percentile_rank()` puts each measure on the scale $(\bar r - \tfrac12)/k$,
+ties averaged, so that two measures can be compared rank for rank.
+$\sqrt{JSD}$ values of 0.98 or more are beyond the most distinct level the
+simulation checked, so they are left out of the $\sqrt{JSD}$ ranking; Pillai
+ranks every speaker.
+
+```{r rank}
+beyond <- m$js_distance >= 0.98
+m$pr_pillai <- percentile_rank(m$pillai)
+m$pr_jsd <- percentile_rank(m$js_distance, exclude = beyond)
+m$rank_diff <- m$pr_jsd - percentile_rank(m$pillai, exclude = beyond)
+m[order(-m$pillai), c("group", "n_min", "pillai", "pr_pillai",
+                      "js_distance", "pr_jsd", "rank_diff")]
+```
+
+spk10's vowels are fully separated, so its $\sqrt{JSD}$ is beyond 0.98 and it
+has no $\sqrt{JSD}$ rank; Pillai still places it at the top. spk12 has 40
+tokens per vowel, below the 50 at which a $\sqrt{JSD}$ ordering is licensed, so
+read its Pillai rank. spk09 is where the two rankings part: Pillai, which reads
+the means, sees almost no contrast between two vowels with the same centroid,
+while $\sqrt{JSD}$ sees two distributions that barely overlap. That is the
+pattern the evidence predicts for a difference in shape, and it is a reason to
+look at the distributions, not a test result: `rank_diff` has no calibrated
+cut-off on the Monte-Carlo estimator.
+
+## Inspecting a contrast across bandwidths
+
+`inspect_contrast()` redraws one contrast with `plot_contrast()`'s layers, one
+panel per bandwidth, each labelled with $\sqrt{JSD}$ and shared mass at that
+bandwidth and with Pillai:
+
+```{r inspect, eval = has_ggplot2, fig.width = 8, fig.height = 4}
+inspect_contrast(vowel_cohort, "spk09", features = c("f1", "f2"),
+                 category_col = "vowel", group_col = "speaker",
+                 reverse_x = TRUE, reverse_y = TRUE)
+```
+
+The panels are drawn at half, at, and at twice each vowel's plug-in bandwidth,
+the bracket of the simulations' bandwidth experiment. There, at 100 tokens per
+vowel, halving or doubling the bandwidth never reversed the order of the
+average $\sqrt{JSD}$ across separation levels, but it moved its bias by 0.04 to
+0.19. Read the bracket as a description of how much the estimate depends on
+the smoothing; it supports no cut-off for setting a speaker aside. The same
+multiplier is available throughout the kernel path as `bw_scale` (on
+`jsd_kde_nd()`, `estimate_jsd()`, `phontrast()`, `plot_contrast()`, and the
+overlap functions).
+
+## The estimator behind the numbers
+
+`recommended_estimator()` returns the kernel settings: at two dimensions, the
+Monte-Carlo estimator with each vowel's plug-in bandwidth, the `"ks"` engine,
+and the partial leave-one-out correction, the settings the evidence was
+computed with. It marks only two dimensions as calibrated.
+
+```{r estimator}
+recommended_estimator(2)[c("method", "bw", "engine", "loo", "calibrated")]
+```
+
+`method = "legacy"` is still available in `jsd_kde_nd()` and its siblings, but
+it converges to a different, lower quantity than the continuous JSD; use it
+only to reproduce older results.
+
+## rank_contrasts() for one more release
+
+`rank_contrasts()` still runs in 2.6.0, with a deprecation warning, on the
+Monte-Carlo estimator. It applies only the thresholds above: the 0.98 ceiling,
+and the $\sqrt{JSD}$ rank floor of 50 tokens per vowel at two dimensions. It
+flags no speaker and its bandwidth check sets none aside, since neither has a
+calibrated threshold, and above or below two dimensions it licenses no
+$\sqrt{JSD}$ rank. A message says so.
+
+```{r rank-contrasts}
+ranking <- suppressWarnings(
+  rank_contrasts(vowel_cohort, c("f1", "f2"), "vowel", "speaker")
+)
+ranking
+```
+
+A ranking from phontrast 2.5.1, which ran on the legacy estimator with
+thresholds from a superseded simulation study, is reproduced exactly by
+passing the legacy settings:
+
+```{r legacy, eval = FALSE}
+rank_contrasts(
+  vowel_cohort, c("f1", "f2"), "vowel", "speaker",
+  estimator = recommended_estimator(2, method = "legacy")
+)
+```
+
+The archived release of 2.5.1 (Zenodo, <https://doi.org/10.5281/zenodo.23227434>)
+keeps that version itself available.
+
+## What to report
+
+For a set of speakers measured on one contrast, report per speaker the token
+count per vowel and the number of features, $\sqrt{JSD}$, Pillai, and any
+further measure you read (for example the Gaussian Bhattacharyya distance),
+with the estimator settings. Say which ranking you read and why: Pillai where
+the vowels can be taken to differ in their means, $\sqrt{JSD}$ where their
+shapes differ or the question is about the whole distribution. Show the
+distributions of the speakers whose rankings disagree, and say that at more
+than two dimensions no ordering is calibrated on the Monte-Carlo estimator.

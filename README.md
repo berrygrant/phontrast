@@ -5,7 +5,7 @@ It is designed for researchers in sociophonetics, laboratory phonology, bilingua
 
 The package's entry point, `phontrast()`, computes and compares a family of metrics for a two-category contrast — Jensen–Shannon divergence and distance, the Pillai–Bartlett trace, Bhattacharyya distance and affinity, Mahalanobis distance, and proportional overlap — globally or by group, with optional bootstrap confidence intervals. Because the metrics differ in what they capture (distribution shape vs. mean separation vs. overlap), reporting several together gives a fuller picture of a contrast than any one alone.
 
-`rank_contrasts()` turns the recommendations of the simulation study behind the package — rank speakers by Jensen–Shannon distance, check the ranking against Pillai, and read ranks and flags only where the sample licenses them — into one call with a plot and an inspection view; see [Ranking speakers and checking Pillai agreement](#ranking-speakers-and-checking-pillai-agreement).
+To rank a set of speakers on one contrast, compute the measures per speaker with `phontrast()`, put them on a common rank scale with `percentile_rank()`, and look at a contrast across bandwidths with `inspect_contrast()`; see [Ranking speakers' contrasts](#ranking-speakers-contrasts). The one-call `rank_contrasts()` is deprecated from 2.6.0.
 
 > **Formerly `phonJSD`.** phontrast is the continuation of the `phonJSD` package (through v1.2.0), broadened from a Jensen–Shannon-divergence focus to a general multi-metric contrast toolkit. The estimators are unchanged; see [`NEWS.md`](NEWS.md) for migration notes, and `ROADMAP.md` in the repository for what's planned next.
 
@@ -31,7 +31,7 @@ This approach is especially useful when:
 
 - **One call, many metrics:** `phontrast()` computes Jensen–Shannon divergence and distance, Pillai–Bartlett trace, Bhattacharyya distance/affinity, Mahalanobis distance, and percent overlap side by side; opt-in metrics add total variation, matched-kernel Bhattacharyya and Hellinger distances, and the Euclidean distance between standardized means
 - Pick any subset with the `metrics` argument
-- **The ranking protocol in one call:** `rank_contrasts()` computes √JSD, Pillai, and shared mass on the same tokens, ranks speakers on the percentile scale, flags Pillai/√JSD disagreements of 0.25 or more, applies the sample-size floors, and runs a bandwidth check; `plot()` draws the agreement plot and `inspect_contrast()` a flagged speaker across bandwidths
+- **Ranking speakers:** `percentile_rank()` puts any measure on a common rank scale, and `inspect_contrast()` draws one contrast across bandwidths, annotated with √JSD, shared mass, and Pillai at each
 - Kernel density–based estimation of acoustic distributions for the distributional metrics, with an optional multivariate-normal backend (`density = "mvnorm"`)
 - Support for **1D and n-dimensional acoustic features**
 - Optional high-dimensional KDE speed controls, including diagonal Scott
@@ -203,37 +203,36 @@ argument. `density` is available on `phontrast()`, `estimate_jsd()`,
 `estimate_overlap()`, `jsd_summary()`, `global_boot_jsd()`, `jsd_kde_nd()`, and
 `percent_overlap_kde()`.
 
-### Ranking speakers and checking Pillai agreement
+### Ranking speakers' contrasts
 
-The simulation study behind phontrast ("Estimand or estimator? Comparing
-vowel overlap measures against a known ground truth", Berry, under review)
-closes with a measurement protocol: compute √JSD and Pillai on the same tokens
-and report shared mass beside them; rank speakers by √JSD; flag speakers whose
-Pillai percentile rank differs from their √JSD percentile rank by 0.25 of the
-ordering or more, and inspect them. `rank_contrasts()` runs the three steps
-and applies their conditions — the √JSD ceiling, the sample-size floors per
-speaker and dimensionality, and a bandwidth check at half and twice the
-diagonal Scott bandwidth of the pooled pair — on the bundled `vowel_cohort` or
-your own data:
+Compute the measures per speaker with `phontrast()` and rank each with
+`percentile_rank()`; `inspect_contrast()` then draws one speaker's contrast at
+half, at, and at twice the bandwidth:
 
 ```r
-ranking <- rank_contrasts(
-  data = vowel_cohort,
-  features = c("f1", "f2"),
-  category_col = "vowel",
-  group_col = "speaker"
-)
-ranking                      # the protocol table, with a header that states the conditions
-plot(ranking)                # Pillai rank vs. sqrt(JSD) rank, with the +/- 0.25 band
-inspect_contrast(ranking, "spk09", reverse_x = TRUE, reverse_y = TRUE)
+m <- phontrast(vowel_cohort, c("f1", "f2"), "vowel", group_col = "speaker",
+               metrics = c("js_distance", "pillai", "bhattacharyya"))
+m$pr_pillai <- percentile_rank(m$pillai)
+m$pr_jsd <- percentile_rank(m$js_distance, exclude = m$js_distance >= 0.98)
+inspect_contrast(vowel_cohort, "spk09", features = c("f1", "f2"),
+                 category_col = "vowel", group_col = "speaker")
 ```
 
-`protocol_floors(d)` returns the licensing floors, `recommended_estimator(d)`
-the kernel settings the study calibrated at each dimensionality (the
-`method = "legacy"` estimator, see below), and
-`percentile_rank()` the rank scale. The vignette *Ranking speakers by
-Jensen–Shannon distance and checking Pillai agreement* walks through the whole
-protocol.
+Which ranking to read depends on how the categories differ. On
+two-dimensional simulations with the Monte-Carlo estimator, Pillai tells
+neighbouring levels of a difference in means apart with about half the tokens
+√JSD needs, but cannot tell levels apart when the categories differ in
+covariance, form two clusters, or are skewed, where √JSD can. The same evidence
+licenses a √JSD ordering at two dimensions from 50 tokens per category and
+covers two dimensions only. The vignette *Ranking speakers' contrasts* walks
+through it, and `?rank_contrasts` lists the evidence files.
+
+`rank_contrasts()`, the one-call ranking of phontrast 2.5.x, is deprecated. In
+2.6.0 it still runs, on the Monte-Carlo estimator, applying only thresholds
+with Monte-Carlo evidence: a √JSD ceiling of 0.98 and the two-dimensional rank
+floor. It flags no speaker and its bandwidth check sets none aside, because
+neither has a calibrated threshold. A ranking from 2.5.1 is reproduced with
+`rank_contrasts(..., estimator = recommended_estimator(d, method = "legacy"))`.
 
 If you only need the package's information-theoretic estimate on its own, use
 `estimate_jsd()`:
@@ -308,13 +307,12 @@ log density ratio against the mixture is averaged, giving a consistent estimate
 of the continuous JSD in any number of dimensions. A sample-size-scaled partial
 leave-one-out correction reduces resubstitution bias while keeping small real
 divergences as small positive values rather than flooring them to exactly 0.
-`method = "legacy"` gives the self-normalized sample-point estimate — a
-bounded relative separation index rather than the JSD integral, which reads
-lower than `"mc"` on overlapping categories. It was the package's estimator
-before 1.2.0, and it is the estimator the ranking protocol was validated on:
-`rank_contrasts()` uses it, with the settings `recommended_estimator(d)`
-returns, because its floors, margin, ceiling, and bandwidth check were
-calibrated on it. No leave-one-out correction applies under `"legacy"`.
+`method = "legacy"` gives the self-normalized sample-point estimate. It does
+not estimate the continuous JSD: as the samples grow it converges to a
+different quantity, which on overlapping categories is lower. It was the
+package's estimator before 1.2.0 and the estimator of `rank_contrasts()` in
+2.5.1, and it is kept only to reproduce results from 2.5.1 and earlier. No
+leave-one-out correction applies under `"legacy"`.
 
 JSD values:
 - **0** → complete overlap (no separation)

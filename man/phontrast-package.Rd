@@ -39,30 +39,28 @@ of one contrast that draws the same density model the metrics use, and
 \code{plot_category_space()}, and \code{plot_category_pca()} for
 ggplot2-backed diagnostics and presentation figures, all sharing the
 colorblind-safe \code{theme_phontrast()} visual identity.
-\item To rank a set of speakers on one contrast, use
-\code{rank_contrasts()} (see the next section), then \code{plot()} the
-ranking and \code{inspect_contrast()} any flagged speaker.
+\item To rank a set of speakers on one contrast, compute the measures
+per speaker with \code{phontrast()}, rank them with
+\code{percentile_rank()}, and look at a contrast across bandwidths with
+\code{inspect_contrast()} (see the next section).
 }
 }
 
-\section{Ranking protocol}{
+\section{Ranking speakers}{
 
-\code{rank_contrasts()} implements the measurement protocol recommended by
-the simulation study behind this package (Berry, under review, Sec. VII.A;
-see \code{citation("phontrast")}): compute Jensen-Shannon distance and
-Pillai on the same tokens and report shared mass beside them; rank speakers
-by Jensen-Shannon distance on the percentile-rank scale of
-\code{percentile_rank()}; and flag speakers whose Pillai and Jensen-Shannon
-percentile ranks differ by 0.25 of the ordering or more. Measurements at the
-Jensen-Shannon ceiling are set apart, sample-size floors
-(\code{protocol_floors()}) decide per speaker whether a rank or a flag may
-be read, and a bandwidth check marks measurements whose rank depends on the
-smoothing. \code{recommended_estimator()} supplies the kernel settings the
-study used at each dimensionality (the \code{method = "legacy"} estimator
-the protocol was calibrated on); \code{plot_rank_agreement()} and
-\code{inspect_contrast()} draw the ranking and a flagged speaker; the
-bundled \code{vowel_cohort} data and the vignette "Ranking speakers by
-Jensen-Shannon distance and checking Pillai agreement" walk through it.
+Rank a set of speakers on one contrast by computing Jensen-Shannon distance,
+Pillai, and any further measure per speaker with \code{phontrast()} and
+putting each on the percentile-rank scale of \code{percentile_rank()}.
+Which ranking to read depends on how the categories differ: on
+two-dimensional evidence for the Monte-Carlo estimator, Pillai resolves a
+difference in means with fewer tokens, while only Jensen-Shannon distance
+resolves a difference in covariance, clusters, or skew (see
+\code{rank_contrasts()}, section Evidence). \code{inspect_contrast()} draws
+a contrast across bandwidths, and the bundled \code{vowel_cohort} data and
+the vignette "Ranking speakers' contrasts" walk through it.
+\code{recommended_estimator()} gives the kernel settings, calibrated at two
+dimensions only. The one-call \code{rank_contrasts()} and
+\code{protocol_floors()} are deprecated.
 }
 
 \section{Choosing metrics}{

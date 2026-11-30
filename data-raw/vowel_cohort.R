@@ -1,16 +1,17 @@
 # Builds data/vowel_cohort.rda: a simulated twelve-speaker cohort for the
-# ranking-protocol vignette and examples (rank_contrasts()). Run from the
-# package root. The cohort is deterministic (fixed seed).
+# vignette "Ranking speakers' contrasts" and the examples. Run from the package
+# root. The cohort is deterministic (fixed seed).
 #
 # spk01-spk08  Gaussian categories, centroid gap growing from 25 to 200 Hz,
 #              100 tokens per vowel: a graded ordering both measures recover.
 # spk09        Same centroids for both vowels, but a bimodal "eh" (two variants
 #              190 Hz apart in F1, 440 Hz apart in F2): a mean-based measure
 #              sees no contrast while the distributions barely overlap. This is
-#              the planted Pillai / sqrt(JSD) disagreement the flag should catch.
+#              the planted Pillai / sqrt(JSD) disagreement of a difference in
+#              shape.
 # spk10        Fully separated categories: sqrt(JSD) at the ceiling.
-# spk11        60 tokens per vowel: ranking licensed at two dimensions, flag not
-#              readable (floor 100).
+# spk11        60 tokens per vowel: just above the two-dimensional sqrt(JSD)
+#              rank floor (50).
 # spk12        40 tokens per vowel: below the two-dimensional rank floor (50).
 
 set.seed(20260514)
