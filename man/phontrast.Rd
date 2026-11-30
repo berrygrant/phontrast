@@ -99,8 +99,9 @@ bootstrap resamples are running.}
 \item{method}{KDE estimator for the JSD and percent-overlap columns, passed
 to \code{jsd_kde_nd()}/\code{percent_overlap_kde()}: \code{"mc"} (default)
 for the Monte-Carlo plug-in, or \code{"legacy"} for the self-normalized
-sample-point estimate on which the \code{rank_contrasts()} protocol was
-calibrated (see \code{jsd_kde_nd()}). Ignored when
+sample-point estimate, which converges to a different quantity from the
+continuous divergence and overlap and is kept to reproduce results from
+phontrast 2.5.1 and earlier (see \code{jsd_kde_nd()}). Ignored when
 \code{density = "mvnorm"}.}
 
 \item{density}{Density model behind the two distributional metrics

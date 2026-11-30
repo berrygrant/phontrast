@@ -25,10 +25,11 @@
 #'   points processed per chunk by \code{engine = "fast_diag"}.
 #' @param method Estimator: \code{"mc"} (default) for the Monte-Carlo plug-in
 #'   estimate of the overlapping coefficient, or \code{"legacy"} for the
-#'   self-normalized sample-point estimate (the shared mass that
-#'   \code{rank_contrasts()} reports beside its calibrated \eqn{\sqrt{JSD}};
-#'   see \code{jsd_kde_nd()}). \code{eval_on} applies to \code{"legacy"}
-#'   only. Ignored when \code{density = "mvnorm"}.
+#'   self-normalized sample-point estimate, which converges to a different
+#'   quantity from the overlapping coefficient and is kept to reproduce results
+#'   from phontrast 2.5.1 and earlier (see \code{jsd_kde_nd()}).
+#'   \code{eval_on} applies to \code{"legacy"} only. Ignored when
+#'   \code{density = "mvnorm"}.
 #' @param density Density model behind the estimate: \code{"kde"} (default)
 #'   estimates each category's density by kernel density estimation;
 #'   \code{"mvnorm"} fits one multivariate normal per category and estimates the
@@ -144,9 +145,9 @@ percent_overlap_kde <- function(data,
 #'   \code{"fast_diagonal"} is accepted as an alias for \code{"fast_diag"}.
 #' @param chunk_size Chunk size for \code{engine = "fast_diag"}.
 #' @param method Estimator passed to \code{percent_overlap_kde()}: \code{"mc"}
-#'   (default) or \code{"legacy"} (the self-normalized estimate
-#'   \code{rank_contrasts()} reports). Ignored when
-#'   \code{density = "mvnorm"}.
+#'   (default) or \code{"legacy"} (the self-normalized estimate, which
+#'   converges to a different quantity and is kept to reproduce results from
+#'   phontrast 2.5.1 and earlier). Ignored when \code{density = "mvnorm"}.
 #' @param density Density model passed to \code{percent_overlap_kde()}:
 #'   \code{"kde"} (default) or \code{"mvnorm"} (fit one multivariate normal per
 #'   category and estimate the overlapping coefficient between the two Gaussians

@@ -64,8 +64,9 @@ points processed per chunk by \code{engine = "fast_diag"}.}
 
 \item{method}{Estimator: \code{"mc"} (default) for the Monte-Carlo plug-in
 estimate of the continuous JSD, or \code{"legacy"} for the self-normalized
-sample-point index on which the \code{rank_contrasts()} protocol was
-calibrated (see Details). Ignored when \code{density = "mvnorm"}.}
+sample-point index, which converges to a different quantity from the
+continuous JSD and is kept to reproduce results from phontrast 2.5.1 and
+earlier (see Details). Ignored when \code{density = "mvnorm"}.}
 
 \item{density}{Density model behind the estimate: \code{"kde"} (default)
 estimates each category's density by kernel density estimation;
@@ -122,15 +123,14 @@ estimator of the continuous JSD in any dimension.
 categories' KDEs are evaluated at one shared set of points (by default the
 pooled tokens of both categories; see \code{eval_on}), each density vector is
 normalized to sum to one over those points, and the discrete JSD of the two
-vectors is returned. It is a bounded relative separation index rather than a
-consistent estimate of the continuous JSD, and on overlapping categories it
-reads lower than \code{"mc"}. It was phontrast's estimator before 1.2.0, and it
-is the estimator on which the ranking protocol of \code{rank_contrasts()} was
-validated (Berry, under review, Sec. VII A): the protocol's sample-size
-floors, margin, ceiling, and bandwidth check were calibrated on it, so
-\code{recommended_estimator()} returns it and \code{rank_contrasts()} uses it. Use it
-to report values against that protocol or to reproduce the study's
-numbers. No leave-one-out correction is applied under \code{"legacy"}.
+vectors is returned. It does not estimate the continuous JSD: as the
+samples grow it converges to a different quantity, which on overlapping
+categories is lower (where the best possible classification accuracy is
+0.739, the continuous \eqn{\sqrt{JSD}} is 0.496 and the \code{"legacy"} limit is
+0.398). It was phontrast's estimator before 1.2.0 and the estimator of
+\code{rank_contrasts()} in 2.5.1. It is kept only so that results from
+phontrast 2.5.1 and earlier can be reproduced; use \code{"mc"} for new
+analyses. No leave-one-out correction is applied under \code{"legacy"}.
 }
 \examples{
 set.seed(2026)

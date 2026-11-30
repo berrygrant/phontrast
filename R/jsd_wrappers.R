@@ -29,8 +29,9 @@
 #' @param chunk_size Chunk size for \code{engine = "fast_diag"}.
 #' @param method Estimator passed to \code{jsd_kde_nd()}: \code{"mc"} (default)
 #'   for the Monte-Carlo plug-in estimate of the continuous JSD, or
-#'   \code{"legacy"} for the self-normalized sample-point estimate on which
-#'   the \code{rank_contrasts()} protocol was calibrated (see
+#'   \code{"legacy"} for the self-normalized sample-point estimate, which
+#'   converges to a different quantity from the continuous JSD and is kept to
+#'   reproduce results from phontrast 2.5.1 and earlier (see
 #'   \code{jsd_kde_nd()}). Ignored when \code{density = "mvnorm"}.
 #' @param density Density model behind the estimate, passed to
 #'   \code{jsd_kde_nd()}: \code{"kde"} (default) estimates each category's

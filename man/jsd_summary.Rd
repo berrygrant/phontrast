@@ -60,9 +60,10 @@ JSD. Groups with fewer tokens are dropped.}
 \item{chunk_size}{Chunk size for \code{engine = "fast_diag"}.}
 
 \item{method}{Estimator passed to \code{jsd_kde_nd()}: \code{"mc"} (default)
-or \code{"legacy"} (the self-normalized estimate on which the
-\code{rank_contrasts()} protocol was calibrated). Ignored when
-\code{density = "mvnorm"}.}
+or \code{"legacy"} (the self-normalized estimate, which converges to a
+different quantity from the continuous JSD and is kept to reproduce
+results from phontrast 2.5.1 and earlier; see \code{jsd_kde_nd()}).
+Ignored when \code{density = "mvnorm"}.}
 
 \item{density}{Density model passed to \code{jsd_kde_nd()}: \code{"kde"}
 (default) or \code{"mvnorm"} (fit one multivariate normal per category and

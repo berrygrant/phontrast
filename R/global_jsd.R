@@ -26,9 +26,10 @@
 #'   \code{"fast_diagonal"} is accepted as an alias for \code{"fast_diag"}.
 #' @param chunk_size Chunk size for \code{engine = "fast_diag"}.
 #' @param method Estimator passed to \code{jsd_kde_nd()}: \code{"mc"} (default)
-#'   or \code{"legacy"} (the self-normalized estimate on which the
-#'   \code{rank_contrasts()} protocol was calibrated). Ignored when
-#'   \code{density = "mvnorm"}.
+#'   or \code{"legacy"} (the self-normalized estimate, which converges to a
+#'   different quantity from the continuous JSD and is kept to reproduce
+#'   results from phontrast 2.5.1 and earlier; see \code{jsd_kde_nd()}).
+#'   Ignored when \code{density = "mvnorm"}.
 #' @param density Density model passed to \code{estimate_jsd()}: \code{"kde"}
 #'   (default) or \code{"mvnorm"} (fit one multivariate normal per category and
 #'   estimate JSD between the two Gaussians by Monte-Carlo).
