@@ -1,10 +1,13 @@
-#' Rank-agreement plot for a speaker ranking
+#' Rank-agreement plot for a speaker ranking (deprecated)
 #'
 #' Draws a \code{rank_contrasts()} ranking: each speaker's Pillai percentile
 #' rank against its Jensen-Shannon distance percentile rank, and the identity
 #' line on which the two measures agree. Speakers at the \eqn{\sqrt{JSD}}
 #' ceiling have no rank and are listed in the caption instead of drawn.
-#' Like \code{rank_contrasts()}, it is deprecated and will be removed with it.
+#' Like \code{rank_contrasts()}, it is deprecated and will be removed with it;
+#' calling it warns. \code{plot()} and \code{ggplot2::autoplot()} on a ranking
+#' draw the same plot without a further warning, since
+#' \code{rank_contrasts()} has already warned.
 #'
 #' On the Monte-Carlo estimator no inspection band is drawn and no speaker is
 #' flagged or set aside, because no margin is calibrated on it (see
@@ -39,12 +42,26 @@
 #'   rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker", bw_check = FALSE)
 #' )
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
-#'   plot_rank_agreement(ranking, label = "all")
+#'   suppressWarnings(plot_rank_agreement(ranking, label = "all"))
 #' }
 #' @export
 plot_rank_agreement <- function(ranking,
                                 label = c("flagged", "all", "none"),
                                 base_size = 12) {
+  .Deprecated(
+    msg = paste(
+      "plot_rank_agreement() is deprecated, together with rank_contrasts(), and",
+      "will be removed in a future release."
+    )
+  )
+  .plot_rank_agreement(ranking, label = label, base_size = base_size)
+}
+
+# The rank-agreement plot itself, shared by plot_rank_agreement() and the
+# plot() / autoplot() methods (which do not warn again).
+.plot_rank_agreement <- function(ranking,
+                                 label = c("flagged", "all", "none"),
+                                 base_size = 12) {
   .require_ggplot2()
   label <- match.arg(label)
   .check_ranking(ranking)
@@ -118,16 +135,18 @@ plot_rank_agreement <- function(ranking,
 #' \code{rank_contrasts()} results carry the class \code{"phontrast_ranking"},
 #' so \code{plot(ranking)} draws the rank-agreement plot of
 #' \code{plot_rank_agreement()} and \code{ggplot2::autoplot(ranking)} returns
-#' it unprinted.
+#' it unprinted. Neither warns: the ranking came from \code{rank_contrasts()},
+#' which already did. Both go when \code{rank_contrasts()} is removed.
 #'
 #' @param x,object A \code{phontrast_ranking} object.
-#' @param ... Passed on to \code{plot_rank_agreement()}.
+#' @param ... Passed on to \code{plot_rank_agreement()} (\code{label},
+#'   \code{base_size}).
 #'
 #' @return \code{plot()} draws the plot and returns it invisibly;
 #'   \code{autoplot()} returns the \pkg{ggplot2} object unprinted.
 #' @export
 plot.phontrast_ranking <- function(x, ...) {
-  p <- plot_rank_agreement(x, ...)
+  p <- .plot_rank_agreement(x, ...)
   print(p)
   invisible(p)
 }
@@ -135,7 +154,7 @@ plot.phontrast_ranking <- function(x, ...) {
 #' @rdname plot.phontrast_ranking
 #' @exportS3Method ggplot2::autoplot
 autoplot.phontrast_ranking <- function(object, ...) {
-  plot_rank_agreement(object, ...)
+  .plot_rank_agreement(object, ...)
 }
 
 #' Inspect one contrast across bandwidths

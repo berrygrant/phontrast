@@ -35,7 +35,7 @@ ranking_plot_legacy <- legacy_rank(cohort_plot, c("f1", "f2"), "vowel", "speaker
 
 test_that("on mc, plot_rank_agreement() draws no band and flags nobody", {
   skip_if_not_installed("ggplot2")
-  p <- plot_rank_agreement(ranking_plot)
+  p <- quiet_agreement(ranking_plot)
   expect_s3_class(p, "ggplot")
   geoms <- .ranking_layer_geoms(p)
   expect_false("GeomRibbon" %in% geoms)
@@ -48,14 +48,14 @@ test_that("on mc, plot_rank_agreement() draws no band and flags nobody", {
   expect_match(p$labels$caption, "nothing set aside")
   status <- phontrast:::.ranking_status(as.data.frame(ranking_plot), legacy = FALSE)
   expect_identical(levels(status), "no flag (mc)")
-  p_all <- plot_rank_agreement(ranking_plot, label = "all")
+  p_all <- quiet_agreement(ranking_plot, label = "all")
   expect_true("GeomText" %in% .ranking_layer_geoms(p_all))
 })
 
 test_that("on legacy, plot_rank_agreement() draws band, identity, points, and labels", {
   skip_if_not_installed("ggplot2")
   ranking_plot <- ranking_plot_legacy
-  p <- plot_rank_agreement(ranking_plot)
+  p <- quiet_agreement(ranking_plot)
   expect_s3_class(p, "ggplot")
   geoms <- .ranking_layer_geoms(p)
   expect_true(all(c("GeomRibbon", "GeomAbline", "GeomPoint", "GeomText") %in% geoms))
@@ -69,12 +69,12 @@ test_that("on legacy, plot_rank_agreement() draws band, identity, points, and la
   expect_match(p$labels$caption, "margin 0.25")
   expect_match(p$labels$x, "Pillai")
 
-  p_all <- plot_rank_agreement(ranking_plot, label = "all")
+  p_all <- quiet_agreement(ranking_plot, label = "all")
   built_all <- ggplot2::ggplot_build(p_all)
   g_all <- .ranking_layer_geoms(p_all)
   expect_equal(nrow(built_all$data[[which(g_all == "GeomText")]]), 9L)
 
-  p_none <- plot_rank_agreement(ranking_plot, label = "none")
+  p_none <- quiet_agreement(ranking_plot, label = "none")
   expect_false("GeomText" %in% .ranking_layer_geoms(p_none))
 })
 
@@ -104,14 +104,18 @@ test_that("status encodes flagged, set-aside, and unreadable speakers (legacy)",
   expect_equal(nlevels(phontrast:::.ranking_status(df)), 4L)
 })
 
-test_that("plot() and autoplot() dispatch on phontrast_ranking", {
+test_that("plot_rank_agreement() is deprecated; plot() and autoplot() do not warn again", {
   skip_if_not_installed("ggplot2")
+  expect_warning(plot_rank_agreement(ranking_plot), "deprecated",
+                 class = "deprecatedWarning")
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
-  p <- plot(ranking_plot)
+  expect_no_warning(p <- plot(ranking_plot))
   expect_s3_class(p, "ggplot")
-  expect_s3_class(ggplot2::autoplot(ranking_plot, label = "none"), "ggplot")
-  expect_error(plot_rank_agreement(data.frame(a = 1)), "rank_contrasts")
+  expect_no_warning(p_auto <- ggplot2::autoplot(ranking_plot, label = "none"))
+  expect_s3_class(p_auto, "ggplot")
+  expect_false("GeomText" %in% .ranking_layer_geoms(p_auto))
+  expect_error(quiet_agreement(data.frame(a = 1)), "rank_contrasts")
 })
 
 test_that("inspect_contrast() on an mc ranking brackets the reported estimate", {
@@ -231,7 +235,7 @@ test_that("inspect_contrast() works for one-feature rankings and without the ban
   expect_false(grepl("bandwidth check", p$labels$subtitle))
   expect_equal(nrow(attr(p, "inspect_metrics")), 3L)
   # the agreement plot also works without set_aside columns
-  expect_s3_class(plot_rank_agreement(r1), "ggplot")
+  expect_s3_class(quiet_agreement(r1), "ggplot")
 })
 
 test_that("annotation labels use whichever border argument ggplot2 supports", {

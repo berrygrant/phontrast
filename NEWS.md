@@ -55,9 +55,11 @@ repository (`berrygrant/lab-agents` at commit `91182f09`,
 leave-one-out correction). The Evidence section of `?rank_contrasts` and the
 comments in `R/rank_contrasts.R` give the rows.
 
-**Deprecated:** `rank_contrasts()` and `protocol_floors()` warn and will be
-removed in a future release; `plot_rank_agreement()` and the `print()`,
-`plot()`, and `autoplot()` methods for rankings go with them. The same
+**Deprecated:** `rank_contrasts()`, `protocol_floors()`, and
+`plot_rank_agreement()` warn and will be removed in a future release; the
+`print()`, `plot()`, and `autoplot()` methods for rankings go with them
+without a further warning (a ranking comes from `rank_contrasts()`, which has
+already warned). The same
 evidence shows that which measure should rank speakers depends on how the
 categories differ: Pillai separates differences in means with about half the
 tokens sqrt(JSD) needs, but has no resolving power for differences in

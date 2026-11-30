@@ -2,7 +2,7 @@
 % Please edit documentation in R/ranking_plots.R
 \name{plot_rank_agreement}
 \alias{plot_rank_agreement}
-\title{Rank-agreement plot for a speaker ranking}
+\title{Rank-agreement plot for a speaker ranking (deprecated)}
 \usage{
 plot_rank_agreement(
   ranking,
@@ -28,7 +28,10 @@ Draws a \code{rank_contrasts()} ranking: each speaker's Pillai percentile
 rank against its Jensen-Shannon distance percentile rank, and the identity
 line on which the two measures agree. Speakers at the \eqn{\sqrt{JSD}}
 ceiling have no rank and are listed in the caption instead of drawn.
-Like \code{rank_contrasts()}, it is deprecated and will be removed with it.
+Like \code{rank_contrasts()}, it is deprecated and will be removed with it;
+calling it warns. \code{plot()} and \code{ggplot2::autoplot()} on a ranking
+draw the same plot without a further warning, since
+\code{rank_contrasts()} has already warned.
 }
 \details{
 On the Monte-Carlo estimator no inspection band is drawn and no speaker is
@@ -53,7 +56,7 @@ ranking <- suppressWarnings(
   rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker", bw_check = FALSE)
 )
 if (requireNamespace("ggplot2", quietly = TRUE)) {
-  plot_rank_agreement(ranking, label = "all")
+  suppressWarnings(plot_rank_agreement(ranking, label = "all"))
 }
 }
 \seealso{

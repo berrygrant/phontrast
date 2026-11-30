@@ -12,7 +12,8 @@
 \arguments{
 \item{x, object}{A \code{phontrast_ranking} object.}
 
-\item{...}{Passed on to \code{plot_rank_agreement()}.}
+\item{...}{Passed on to \code{plot_rank_agreement()} (\code{label},
+\code{base_size}).}
 }
 \value{
 \code{plot()} draws the plot and returns it invisibly;
@@ -22,5 +23,6 @@
 \code{rank_contrasts()} results carry the class \code{"phontrast_ranking"},
 so \code{plot(ranking)} draws the rank-agreement plot of
 \code{plot_rank_agreement()} and \code{ggplot2::autoplot(ranking)} returns
-it unprinted.
+it unprinted. Neither warns: the ranking came from \code{rank_contrasts()},
+which already did. Both go when \code{rank_contrasts()} is removed.
 }
