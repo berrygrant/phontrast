@@ -1,4 +1,4 @@
-# Tests for the building blocks of the Sec. VII.A protocol added in phontrast
+# Tests for the building blocks of the speaker ranking added in phontrast
 # 2.5.0: the `bw_scale` bandwidth multiplier on the kernel path,
 # percentile_rank(), and recommended_estimator().
 
