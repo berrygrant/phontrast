@@ -2,33 +2,49 @@
 % Please edit documentation in R/rank_contrasts.R
 \name{protocol_floors}
 \alias{protocol_floors}
-\title{Sample-size floors of the ranking protocol}
+\title{Sample-size floors of the ranking protocol (deprecated)}
 \usage{
-protocol_floors(d)
+protocol_floors(d, method = c("mc", "legacy"))
 }
 \arguments{
 \item{d}{Positive integer; the number of features.}
+
+\item{method}{\code{"mc"} (default) or \code{"legacy"}.}
 }
 \value{
-A list with \code{d}; \code{rank_floor}, the tokens per category
-from which ranking by \eqn{\sqrt{JSD}} is licensed (50 at \code{d <= 2},
-200 at \code{d = 3, 4}, 500 at \code{d = 5} to \code{8}, \code{Inf}
-above eight dimensions, where the study gives ordering evidence only);
-\code{flag_floor}, the tokens per category from which the agreement flag
-may be read (100 at \code{d <= 2}, 200 at \code{d = 3, 4}, \code{Inf}
-from \code{d = 5}, since from eight dimensions the test returns agreement
-whatever the data contain); \code{calibrated_at}, the calibrated
-dimensionality the floors come from; and \code{ordering_only}, \code{TRUE}
-above eight dimensions.
+A list with \code{d}; \code{method}; \code{rank_floor}, the tokens
+per category from which ranking by \eqn{\sqrt{JSD}} is licensed
+(\code{Inf}: never); \code{flag_floor}, the tokens per category from which
+the agreement flag may be read (\code{Inf}: never); \code{calibrated},
+\code{TRUE} only where the rank floor rests on Monte-Carlo evidence;
+\code{calibrated_at}, the dimensionality the floors come from; and
+\code{ordering_only}, \code{TRUE} for the legacy floors above eight
+dimensions.
 }
 \description{
-The token floors per category at which the simulation study behind
-\code{rank_contrasts()} licenses a \eqn{\sqrt{JSD}} ranking and the
-Pillai--\eqn{\sqrt{JSD}} agreement flag, by number of features \code{d}
-(Berry, under review, Secs. V.D and VII.A). Dimensionalities the study did
-not calibrate take the floors of the next higher calibrated dimensionality.
+The token floors per category from which \code{rank_contrasts()} licenses a
+\eqn{\sqrt{JSD}} ranking and the Pillai--\eqn{\sqrt{JSD}} agreement flag,
+by number of features \code{d} and estimator. Deprecated together with
+\code{rank_contrasts()}.
+}
+\details{
+On the Monte-Carlo estimator (\code{method = "mc"}, the default) the
+\eqn{\sqrt{JSD}} rank floor is 50 tokens per category at \code{d = 2},
+where the two-dimensional simulation recovers the average ordering of its
+separation levels in all four kinds of difference (see the Evidence section
+of \code{rank_contrasts()}). There is no Monte-Carlo evidence at any other
+dimensionality, \code{d = 1} included, so no rank is licensed there
+(\code{rank_floor = Inf}, \code{calibrated = FALSE}), and no flag is
+calibrated at any (\code{flag_floor = Inf}).
+
+\code{method = "legacy"} returns the floors of phontrast 2.5.1, from the
+superseded JASA-era study, to reproduce its results: ranking from 50 tokens
+per category at \code{d <= 2}, 200 at \code{d = 3, 4}, 500 at \code{d = 5}
+to \code{8}, and none above eight dimensions (ordering evidence only); the
+flag from 100 at \code{d <= 2} and 200 at \code{d = 3, 4}, and never from
+\code{d = 5}.
 }
 \examples{
-protocol_floors(2)
-protocol_floors(4)$flag_floor
+suppressWarnings(protocol_floors(2))
+suppressWarnings(protocol_floors(2, method = "legacy"))$flag_floor
 }

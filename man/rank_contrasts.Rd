@@ -2,15 +2,15 @@
 % Please edit documentation in R/rank_contrasts.R
 \name{rank_contrasts}
 \alias{rank_contrasts}
-\title{Rank speakers' contrasts by Jensen-Shannon distance and check them against Pillai}
+\title{Rank speakers' contrasts by Jensen-Shannon distance and compare them with Pillai (deprecated)}
 \usage{
 rank_contrasts(
   data,
   features,
   category_col,
   group_col,
-  margin = 0.25,
-  ceiling = 0.99,
+  margin = NULL,
+  ceiling = NULL,
   bw_check = TRUE,
   estimator = recommended_estimator(length(features)),
   min_tokens = 10,
@@ -30,32 +30,36 @@ contrast (for example the two vowels).}
 speakers (or other units) to rank. Required: one speaker measured once on
 one contrast gives nothing to rank.}
 
-\item{margin}{Inspection margin on the percentile-rank scale: the flag is
-raised when \code{abs(rank_diff) >= margin} and a measurement is set aside
-by the bandwidth check when its \eqn{\sqrt{JSD}} rank moves by
-\code{margin} or more. Default 0.25 of the ordering, the value calibrated
-in the study.}
+\item{margin}{Legacy estimator only: the inspection margin on the
+percentile-rank scale (the flag is raised when
+\code{abs(rank_diff) >= margin}, and the bandwidth check sets a
+measurement aside when its rank moves by \code{margin} or more).
+\code{NULL} (default) takes 0.25, the 2.5.1 value. On the Monte-Carlo
+estimator no margin is calibrated, so none is applied.}
 
-\item{ceiling}{\eqn{\sqrt{JSD}} at or above which a measurement counts as at
-the ceiling (default 0.99).}
+\item{ceiling}{\eqn{\sqrt{JSD}} at or above which a measurement is set
+apart from the rankings. \code{NULL} (default) takes the estimator's
+value: 0.98 on the Monte-Carlo estimator (see section Ceiling), 0.99 on
+the legacy estimator.}
 
 \item{bw_check}{Logical; run the bandwidth check (default \code{TRUE}).}
 
 \item{estimator}{Kernel estimator settings: a list with elements
 \code{method}, \code{bw}, \code{engine}, \code{eval_on}, \code{eval_n},
 \code{loo}, and \code{bracket_bw} as returned by
-\code{recommended_estimator()}. Defaults to the settings the study used at
-this dimensionality, \code{recommended_estimator(length(features))}.
-\code{bw}, \code{engine}, \code{eval_n}, and \code{loo} are required;
-a list without \code{method}, \code{eval_on}, or \code{bracket_bw} takes
-the calibrated \code{"legacy"}, \code{"pooled"}, and
-\code{"scott.pooled"}. \code{eval_on} applies under \code{"legacy"}
-only and \code{loo} under \code{"mc"} only.}
+\code{recommended_estimator()}. Defaults to
+\code{recommended_estimator(length(features))}, the Monte-Carlo settings.
+\code{bw}, \code{engine}, \code{eval_n}, and \code{loo} are required; a
+list without \code{method} takes \code{"mc"}, without \code{eval_on}
+\code{"pooled"}, and without \code{bracket_bw} \code{"same"} under
+\code{"mc"} and \code{"scott.pooled"} under \code{"legacy"}.
+\code{eval_on} applies under \code{"legacy"} only and \code{loo} under
+\code{"mc"} only.}
 
 \item{min_tokens}{Minimum tokens in the smaller category for a speaker to be
 measured at all (default 10). Speakers below it, or without exactly two
-observed categories, are left out with a message; the licensing floors
-above are applied to the speakers that remain.}
+observed categories, are left out with a message; the floors above are
+applied to the speakers that remain.}
 
 \item{eval_seed}{Optional integer seed used when \code{estimator$eval_n}
 subsamples the evaluation points; makes the estimates reproducible.}
@@ -71,99 +75,174 @@ speaker, sorted by \code{sqrt_jsd} (largest first), with columns
 \code{flag}, \code{rank_licensed}, \code{flag_licensed},
 \code{rank_basis}, and, with \code{bw_check = TRUE},
 \code{sqrt_jsd_half}, \code{sqrt_jsd_double}, \code{bw_shift},
-\code{sign_change}, and \code{set_aside}. The protocol settings, the
-floors, and the cleaned tokens the ranking was computed from are attached
-as \code{attr(x, "protocol")} (so \code{inspect_contrast()} can redraw a
-speaker without the original data); \code{print()}
-summarizes them. \code{plot()} and \code{ggplot2::autoplot()} draw the
-rank-agreement plot.
+\code{sign_change}, and \code{set_aside}. The settings, the thresholds
+applied (\code{calibration}, with the evidence each comes from), and the
+cleaned tokens the ranking was computed from are attached as
+\code{attr(x, "protocol")} (so \code{inspect_contrast()} can redraw a
+speaker without the original data); \code{print()} summarizes them.
+\code{plot()} and \code{ggplot2::autoplot()} draw the rank-agreement plot.
 }
 \description{
-One-call implementation of the measurement protocol recommended by the
-simulation study behind phontrast (Berry, under review, Sec. VII.A). For
-each speaker (or other unit named by \code{group_col}) it
+\code{rank_contrasts()} is deprecated and will be removed in a future
+release. Compute the measures with \code{phontrast()}, rank them with
+\code{percentile_rank()}, and inspect a contrast with
+\code{inspect_contrast()} instead; the vignette "Ranking speakers'
+contrasts" shows how (\code{vignette("ranking-contrasts", package =
+"phontrast")}). Until then it still runs, now on phontrast's consistent
+estimator (\code{method = "mc"}), and it applies only thresholds that trace
+to evidence on that estimator.
+}
+\details{
+For each speaker (or other unit named by \code{group_col}) it
 \enumerate{
 \item computes Jensen-Shannon distance (\eqn{\sqrt{JSD}}) and the Pillai
 trace on the same tokens, and reports the estimated shared probability
-mass beside them, \eqn{\sqrt{JSD}} and shared mass read off one shared
-kernel density estimate;
-\item ranks the speakers by \eqn{\sqrt{JSD}} on the percentile-rank scale
-of \code{percentile_rank()};
-\item flags speakers whose Pillai percentile rank differs from their
-\eqn{\sqrt{JSD}} percentile rank by \code{margin} (0.25 of the ordering)
-or more, for inspection with \code{inspect_contrast()} or
-\code{plot_contrast()}.
+mass beside them (\eqn{\sqrt{JSD}} and shared mass come from one kernel
+density estimate);
+\item ranks the speakers by \eqn{\sqrt{JSD}} and by Pillai on the
+percentile-rank scale of \code{percentile_rank()};
+\item reports the difference between the two ranks (\code{rank_diff}).
 }
-The conditions the study attaches to those steps are applied and reported
-rather than left to the user: measurements at the \eqn{\sqrt{JSD}} ceiling
-are set apart, sample-size floors decide whether a rank or a flag may be
-read, and a bandwidth check marks measurements whose rank depends on the
-smoothing.
+Measurements beyond the \eqn{\sqrt{JSD}} ceiling are set apart, a
+sample-size floor decides whether a speaker's \eqn{\sqrt{JSD}} rank may be
+read, and a bandwidth check re-estimates \eqn{\sqrt{JSD}} at half and twice
+the bandwidth. On the Monte-Carlo estimator no speaker is flagged and the
+bandwidth check sets no speaker aside, because neither threshold has been
+calibrated on it; \code{rank_diff} and \code{bw_shift} are reported, and a
+message says so.
 }
+\section{Why it is deprecated}{
+
+\code{rank_contrasts()} implemented a protocol (rank by \eqn{\sqrt{JSD}},
+check against Pillai) whose thresholds came from a simulation study scored
+with the legacy estimator; that calibration is superseded. Two-dimensional
+evidence on the Monte-Carlo estimator shows that which measure should do the
+ranking depends on the kind of difference between the two categories
+(\file{resolving_power_d2.csv}; see section Evidence). When the categories
+differ in their means, Pillai tells adjacent separation levels apart at
+least as often as \eqn{\sqrt{JSD}} in 34 of 35 step-by-sample-size cells: on
+the hardest step, Pillai's probability of ordering two samples correctly is
+0.935 at 100 tokens per category, which \eqn{\sqrt{JSD}} reaches only near
+200 (0.957). When they differ in covariance, form two clusters, or are
+skewed, Pillai cannot tell the levels apart at any sample size (0.467 to
+0.537, against 0.5 for chance), while \eqn{\sqrt{JSD}} can (at 100 tokens
+per category, 0.779 to 0.903, 0.775 to 0.944, and 0.573 to 0.665). A
+one-call protocol must rank by one measure and check it against the other,
+and no threshold for that check is calibrated on the Monte-Carlo estimator.
+}
+
 \section{Estimator}{
 
-The floors, the margin, the ceiling, and the bandwidth check were
-calibrated on one kernel estimator, and they hold for that estimator only.
-By default \code{rank_contrasts()} uses it: phontrast's
-\code{method = "legacy"} estimator, which evaluates both categories' kernel
-densities at the pooled tokens of the pair and reads \eqn{\sqrt{JSD}} and
-shared mass off the two self-normalized density vectors, with the
-bandwidth rule, engine, and evaluation subsample of
-\code{recommended_estimator()} and no leave-one-out correction. phontrast's
-default \code{method = "mc"} estimates the continuous divergence instead;
-on overlapping categories it reads higher (on the study's Peterson--Barney
-pairs by up to 0.11 in \eqn{\sqrt{JSD}}), so it changes which contrasts
-reach the ceiling and which the bandwidth check sets aside. Pass it through
-\code{estimator} only knowing that the protocol was not calibrated on it.
+By default \code{rank_contrasts()} uses \code{recommended_estimator(d)}:
+the Monte-Carlo estimator, with each category's plug-in bandwidth
+(\code{bw = "Hpi"}) and the \code{"ks"} engine at \code{d <= 4}, and the
+partial leave-one-out correction. At \code{d = 2} these are the settings of
+the evidence; elsewhere there is no Monte-Carlo evidence. Through phontrast
+2.5.1 \code{rank_contrasts()} used the legacy estimator, which converges to
+a different, lower quantity than the continuous JSD (see
+\code{jsd_kde_nd()}). Passing
+\code{estimator = recommended_estimator(d, method = "legacy")} reproduces a
+2.5.1 ranking exactly, with the 2.5.1 floors, margin, ceiling, and
+bandwidth check (described under each section below as "legacy").
 }
 
 \section{Ceiling}{
 
-A measurement with \eqn{\sqrt{JSD} \ge} \code{ceiling} (default 0.99) is at
-the ceiling: the kernel estimate can no longer separate degrees of
-separation. Its shared mass and Pillai value are reported, but it is
-excluded from both percentile rankings (\code{at_ceiling = TRUE},
-\code{pr_jsd} and \code{pr_pillai} are \code{NA}), and the ranks of the
-remaining \eqn{k} speakers are computed over those \eqn{k} alone.
+A measurement with \eqn{\sqrt{JSD} \ge} \code{ceiling} is set apart: its
+shared mass and Pillai value are reported, but it is excluded from both
+percentile rankings (\code{at_ceiling = TRUE}, \code{pr_jsd} and
+\code{pr_pillai} are \code{NA}), and the ranks of the remaining \eqn{k}
+speakers are computed over those \eqn{k} alone.
+
+On the Monte-Carlo estimator the default ceiling is 0.98, the edge of the
+evidence: the most distinct level of the two-dimensional simulation
+(different means, best possible accuracy 0.99) has a true \eqn{\sqrt{JSD}}
+of 0.980, the largest of any simulated level, and \eqn{\sqrt{JSD}} still
+tells it from the level below (probability of a correct order 0.998 at 50
+tokens per category and 1.000 from 100). Nothing more distinct was
+simulated, so no ordering above 0.98 is calibrated. Legacy: 0.99.
 }
 
 \section{Sample-size floors}{
 
-Floors are read from the smaller category's token count per speaker
-(\code{n_min}) and from the number of features \code{d}
-(see \code{protocol_floors()}). Ranking by \eqn{\sqrt{JSD}} is licensed from
-50 tokens per category at \code{d = 2}, 200 at \code{d = 3} or \code{4},
-and 500 at \code{d = 5} to \code{8}; above eight dimensions the study gives
-ordering evidence only, so no rank is licensed. Below the floor
-\code{rank_basis} is \code{"pillai"}: order that speaker by Pillai. The
-flag has floors of its own: 100 tokens per category at \code{d = 2} and
-200 at \code{d = 3} or \code{4}; from eight dimensions up the agreement test
-returns agreement whatever the data contain, and it is undefined when
-\code{d >= 2 * n_min}. Where the flag may not be read, \code{flag} is
-\code{NA} and \code{rank_diff} is still reported. The floors are where the
-simulation recovers the average ordering of its separation levels; they do
-not guarantee an accurate ranking of an individual speaker. Eight speakers
-is the smallest useful set (the calibration used sets of 32); fewer draws a
-warning.
+The floor is read from the smaller category's token count per speaker
+(\code{n_min}) and the number of features \code{d}. Below it
+\code{rank_licensed} is \code{FALSE} and \code{rank_basis} is
+\code{"pillai"}: order that speaker by Pillai, not by \eqn{\sqrt{JSD}}.
+
+On the Monte-Carlo estimator, ranking by \eqn{\sqrt{JSD}} is licensed from
+50 tokens per category at \code{d = 2}: from 50 tokens per category the
+mean \eqn{\sqrt{JSD}} rises at every step between the simulation's eight
+separation levels, in all four kinds of difference, while at 20 it falls
+once (skewed, level 7 to 8). The floor is where the simulation recovers the
+average ordering of its levels; it does not guarantee an accurate ranking of
+an individual speaker. At any other \code{d}, \code{d = 1} included, there
+is no Monte-Carlo evidence, so no \eqn{\sqrt{JSD}} rank is licensed and a
+message says so. No flag is issued at any \code{d}, so \code{flag} is
+\code{NA} and \code{flag_licensed} is \code{FALSE}.
+
+Legacy: ranking from 50 tokens per category at \code{d <= 2}, 200 at
+\code{d = 3} or \code{4}, and 500 at \code{d = 5} to \code{8}, none above;
+the flag (\code{abs(rank_diff) >= margin}) from 100 at \code{d <= 2} and 200
+at \code{d = 3} or \code{4}, never from \code{d = 5}, and never when
+\code{d >= 2 * n_min}; and a warning when fewer than eight speakers are
+ranked.
 }
 
 \section{Bandwidth check}{
 
-With \code{bw_check = TRUE} (the default) \eqn{\sqrt{JSD}} is recomputed,
-with the same estimator method, at half and at twice the diagonal Scott
-bandwidth (\code{bw = "scott.diag"}, \code{bw_scale = 0.5} and \code{2}),
-at two dimensions as well, where the reported estimate uses the plug-in
-rule. As in the study, the Scott bandwidth is selected once on the pooled
-tokens of the pair and used for both categories
-(\code{estimator$bracket_bw = "scott.pooled"}); set
-\code{bracket_bw = "scott.diag"} to select it per category, as
-\code{jsd_kde_nd(bw = "scott.diag")} does. The two re-estimates are ranked
-over the same speakers and \code{bw_shift} is the percentile-rank change
-between them. A measurement is set aside (\code{set_aside = TRUE}) when
-\code{abs(bw_shift) >= margin}, or when a flagged Pillai--\eqn{\sqrt{JSD}}
-rank difference changes sign between the halved and the doubled bandwidth
-(\code{sign_change}). The check tests sensitivity to smoothing, not the
-estimate's accuracy.
+With \code{bw_check = TRUE} (the default) \eqn{\sqrt{JSD}} is recomputed
+with the same estimator at half and at twice a bracket bandwidth, the two
+re-estimates are ranked over the same speakers, and \code{bw_shift} is the
+percentile-rank change between them.
+
+On the Monte-Carlo estimator the bracket is half and twice each category's
+own plug-in bandwidth (\code{estimator$bracket_bw = "same"}), the design of
+the two-dimensional bandwidth experiment. In that experiment, at 100 tokens
+per category, halving or doubling the bandwidth never reversed the order of
+the mean \eqn{\sqrt{JSD}} across the eight levels of any kind of
+difference, but it moved the average bias by 0.042 to 0.189. That supports
+reporting the bracket, not a cut-off for an individual speaker's rank
+shift, so nothing is set aside (\code{sign_change} and \code{set_aside} are
+\code{NA}).
+
+Legacy: the bracket is half and twice one diagonal Scott bandwidth selected
+on the pooled pair (\code{bracket_bw = "scott.pooled"}; \code{"scott.diag"}
+selects it per category); a measurement is set aside when
+\code{abs(bw_shift) >= margin}, or when a flagged rank difference changes
+sign between the halved and the doubled bandwidth (\code{sign_change}).
+}
+
+\section{Evidence}{
+
+Every threshold applied on the Monte-Carlo estimator traces to these files
+of the lab repository \code{berrygrant/lab-agents}, commit \code{91182f09}
+(branch \code{p-phontrast-methods/after-jasa-reject}), under
+\code{projects/p-phontrast-methods/analysis/labphon_sim/output/}. They were
+computed with phontrast 2.5.0's Monte-Carlo estimator, per-category
+\code{ks::Hpi}, and the partial leave-one-out correction, at \code{d = 2}:
+four kinds of difference, eight levels each, 20 to 500 tokens per category,
+1,000 samples per setting.
+\describe{
+\item{\file{summary_d2.csv} (sha256 \code{05257f40...})}{Rank floor:
+the \eqn{\sqrt{JSD}} rows, column \code{mean} by \code{kind},
+\code{tokens_per_vowel}, and \code{level}; the one fall is
+\code{Skewed}, 20 tokens, level 7 to 8 (0.4300 to 0.4284). Ceiling: the
+\eqn{\sqrt{JSD}} row \code{Different means}, level 8
+(\code{best_accuracy} 0.99, \code{true_value} 0.9800697).}
+\item{\file{resolving_power_d2.csv} (sha256 \code{8e6c6441...})}{Ceiling:
+\code{Different means}, \eqn{\sqrt{JSD}}, levels 7 and 8,
+\code{p_higher}. The comparison with Pillai in section Why it is
+deprecated: the Pillai and \eqn{\sqrt{JSD}} rows of every kind.}
+\item{\file{bandwidth_d2.csv} (sha256 \code{1f1e4ae7...})}{Bandwidth
+check: the \eqn{\sqrt{JSD}} rows, columns \code{steps_out_of_order}
+(0 in every row) and \code{bias_range}.}
+\item{\file{selfcorrection_d2.csv} (sha256 \code{5140967a...})}{The
+partial leave-one-out correction of \code{recommended_estimator()}.}
+}
+The 0.25 margin of 2.5.1 was calibrated on a legacy null distribution of
+rank differences, and there is no Monte-Carlo counterpart; no evidence
+covers any dimensionality but two.
 }
 
 \examples{
@@ -177,12 +256,21 @@ cohort <- do.call(rbind, lapply(seq_along(gaps), function(i) {
     f2 = c(rnorm(50, 1900, 120), rnorm(50, 1900 - gaps[i], 120))
   )
 }))
-ranking <- rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker",
-                          bw_check = FALSE)
+
+# The replacement: the measures from phontrast(), ranked with percentile_rank()
+m <- phontrast(cohort, c("f1", "f2"), "vowel", group_col = "speaker",
+               metrics = c("js_distance", "pillai"), progress = FALSE)
+m$pr_pillai <- percentile_rank(m$pillai)
+m$pr_jsd <- percentile_rank(m$js_distance)
+
+# The deprecated one-call version (warns)
+ranking <- suppressWarnings(
+  rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker", bw_check = FALSE)
+)
 ranking
 }
 \seealso{
-\code{percentile_rank()}, \code{protocol_floors()},
-\code{recommended_estimator()}, \code{inspect_contrast()},
-\code{plot_contrast()}, \code{phontrast()}.
+\code{phontrast()}, \code{percentile_rank()},
+\code{inspect_contrast()}, \code{recommended_estimator()},
+\code{jsd_kde_nd()}.
 }

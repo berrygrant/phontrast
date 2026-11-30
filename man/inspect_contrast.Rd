@@ -2,11 +2,11 @@
 % Please edit documentation in R/ranking_plots.R
 \name{inspect_contrast}
 \alias{inspect_contrast}
-\title{Inspect one speaker's contrast across bandwidths}
+\title{Inspect one contrast across bandwidths}
 \usage{
 inspect_contrast(
   ranking,
-  group,
+  group = NULL,
   features = NULL,
   bw_scales = c(0.5, 1, 2),
   levels = c(0.5, 0.8, 0.95),
@@ -16,45 +16,84 @@ inspect_contrast(
   point_alpha = 0.55,
   point_size = 1.6,
   reverse_x = FALSE,
-  reverse_y = FALSE
+  reverse_y = FALSE,
+  category_col = NULL,
+  group_col = NULL,
+  metric_features = NULL,
+  estimator = NULL,
+  eval_seed = NULL
 )
 }
 \arguments{
-\item{ranking}{A \code{phontrast_ranking} object from
-\code{rank_contrasts()}.}
+\item{ranking}{A data frame of tokens, or a \code{phontrast_ranking} object
+from \code{rank_contrasts()}.}
 
-\item{group}{String; the speaker (a value of \code{ranking$group}) to
-inspect.}
+\item{group}{For a ranking, the speaker (a value of \code{ranking$group}) to
+inspect. For a data frame with \code{group_col}, the group to inspect (as
+\code{phontrast()} labels it); omit it without \code{group_col}.}
 
-\item{features}{Features to display: by default the ranking's own features,
-which must number one or two. For a ranking in more than two dimensions,
-name two of its features here; the annotated metrics are still computed
-on all of the ranking's features.}
+\item{features}{Features to display, one or two. For a ranking, by default
+the ranking's own features, which must then number one or two; for a
+ranking in more than two dimensions name two of its features here (the
+annotated metrics are still computed on all of them). For a data frame,
+required.}
 
 \item{bw_scales}{Positive bandwidth multipliers, one panel each (default
 \code{c(0.5, 1, 2)}).}
 
 \item{levels, points, overlap, grid_n, point_alpha, point_size, reverse_x, reverse_y}{As in \code{plot_contrast()}.}
+
+\item{category_col}{Data frame only: string; the column with the two
+categories.}
+
+\item{group_col}{Data frame only: optional character vector of grouping
+columns (for example the speaker column).}
+
+\item{metric_features}{Data frame only: the features the annotated metrics
+are computed on (default: \code{features}); must include the displayed
+features.}
+
+\item{estimator}{Data frame only: kernel estimator settings as returned by
+\code{recommended_estimator()} (default:
+\code{recommended_estimator(length(metric_features))}).}
+
+\item{eval_seed}{Data frame only: optional integer seed for an evaluation
+subsample (\code{estimator$eval_n}).}
 }
 \value{
 A \pkg{ggplot2} plot object. The per-panel metrics are attached as
 \code{attr(p, "inspect_metrics")}.
 }
 \description{
-Redraws a single speaker from a \code{rank_contrasts()} ranking with
+Redraws one speaker's contrast (or any one two-category contrast) with
 \code{plot_contrast()}'s distribution-aware layers, one panel per kernel
-bandwidth, so a flagged or set-aside speaker can be inspected the way the
-protocol asks: at half, at the selected, and at twice the diagonal Scott
-bandwidth (the smoothing used by the bandwidth check, pooled over the pair
-when the ranking's \code{estimator$bracket_bw} is \code{"scott.pooled"}).
+bandwidth, at half, at the selected, and at twice the bandwidth by default.
 Each panel is labelled with the Jensen-Shannon distance and shared mass at
-that bandwidth, computed with the ranking's estimator method (so the x0.5
-and x2 panels repeat the ranking's \code{sqrt_jsd_half} and
-\code{sqrt_jsd_double}), and with the speaker's Pillai trace, which takes
-no bandwidth;
-the subtitle restates the reported ranks, the rank difference, and the
-outcome of the bandwidth check. The tokens come from the ranking itself
-(\code{attr(ranking, "protocol")$data}), so no further data is needed.
+that bandwidth, computed with the estimator's method, and with the Pillai
+trace, which takes no bandwidth.
+}
+\details{
+\code{inspect_contrast()} takes either a data frame of tokens, the
+replacement workflow for the deprecated \code{rank_contrasts()}, or a
+\code{rank_contrasts()} ranking.
+
+\describe{
+\item{A data frame}{Name the \code{features} to display (one or two),
+the \code{category_col}, and, to pick one speaker out of several,
+\code{group_col} and \code{group}. The metrics are computed on
+\code{metric_features} (default: the displayed features) with
+\code{estimator} (default:
+\code{recommended_estimator(length(metric_features))}, the Monte-Carlo
+settings), and the panels scale the estimator's bracket bandwidth
+(\code{estimator$bracket_bw}; by default each category's own plug-in
+bandwidth, so the x1 panel repeats the reported estimate).}
+\item{A ranking}{The tokens, features, and estimator come from the
+ranking itself (\code{attr(ranking, "protocol")}), so no further data
+is needed; \code{group} names the speaker. The panels scale the
+ranking's bracket bandwidth, so the x0.5 and x2 panels repeat its
+\code{sqrt_jsd_half} and \code{sqrt_jsd_double}, and the subtitle
+restates the reported ranks and the bandwidth check.}
+}
 }
 \examples{
 set.seed(2026)
@@ -67,13 +106,12 @@ cohort <- do.call(rbind, lapply(seq_along(gaps), function(i) {
     f2 = c(rnorm(50, 1900, 120), rnorm(50, 1900 - gaps[i], 120))
   )
 }))
-ranking <- rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker",
-                          bw_check = FALSE)
 if (requireNamespace("ggplot2", quietly = TRUE)) {
-  inspect_contrast(ranking, "s04")
+  inspect_contrast(cohort, "s04", features = c("f1", "f2"),
+                   category_col = "vowel", group_col = "speaker")
 }
 }
 \seealso{
-\code{rank_contrasts()}, \code{plot_rank_agreement()},
-\code{plot_contrast()}.
+\code{phontrast()}, \code{plot_contrast()},
+\code{percentile_rank()}, \code{rank_contrasts()}.
 }

@@ -1,19 +1,23 @@
 #' Rank-agreement plot for a speaker ranking
 #'
-#' Draws step 3 of the ranking protocol behind \code{rank_contrasts()}: each
-#' speaker's Pillai percentile rank against its Jensen-Shannon distance
-#' percentile rank, the identity line on which the two measures agree, and the
-#' inspection band of \code{margin} either side of it. Speakers outside the
-#' band are flagged; speakers the bandwidth check set aside are crossed;
-#' speakers whose flag may not be read at this sample size and dimensionality
-#' are hollow. Speakers at the \eqn{\sqrt{JSD}} ceiling have no rank and are
-#' listed in the caption instead of drawn.
+#' Draws a \code{rank_contrasts()} ranking: each speaker's Pillai percentile
+#' rank against its Jensen-Shannon distance percentile rank, and the identity
+#' line on which the two measures agree. Speakers at the \eqn{\sqrt{JSD}}
+#' ceiling have no rank and are listed in the caption instead of drawn.
+#' Like \code{rank_contrasts()}, it is deprecated and will be removed with it.
+#'
+#' On the Monte-Carlo estimator no inspection band is drawn and no speaker is
+#' flagged or set aside, because no margin is calibrated on it (see
+#' \code{rank_contrasts()}). For a ranking computed with the legacy estimator
+#' (phontrast 2.5.1) the plot is as in 2.5.1: the band of \code{margin} either
+#' side of the identity line, flagged speakers outside it, set-aside speakers
+#' crossed, and speakers whose flag may not be read hollow.
 #'
 #' @param ranking A \code{phontrast_ranking} object from
 #'   \code{rank_contrasts()}.
 #' @param label Which speakers to name on the plot: \code{"flagged"}
-#'   (default: flagged or set-aside speakers), \code{"all"}, or
-#'   \code{"none"}.
+#'   (default: flagged or set-aside speakers; none on the Monte-Carlo
+#'   estimator), \code{"all"}, or \code{"none"}.
 #' @param base_size Base font size passed to \code{theme_phontrast()}.
 #'
 #' @return A \pkg{ggplot2} plot object.
@@ -31,8 +35,9 @@
 #'     f2 = c(rnorm(50, 1900, 120), rnorm(50, 1900 - gaps[i], 120))
 #'   )
 #' }))
-#' ranking <- rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker",
-#'                           bw_check = FALSE)
+#' ranking <- suppressWarnings(
+#'   rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker", bw_check = FALSE)
+#' )
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
 #'   plot_rank_agreement(ranking, label = "all")
 #' }
@@ -47,16 +52,20 @@ plot_rank_agreement <- function(ranking,
   margin <- pa$margin
 
   df <- as.data.frame(ranking)
-  df$status <- .ranking_status(df)
+  df$status <- .ranking_status(df, legacy = identical(pa$estimator$method, "legacy"))
   drawn <- df[!is.na(df$pr_jsd) & !is.na(df$pr_pillai), , drop = FALSE]
 
-  band <- data.frame(x = c(0, 1), lo = c(0, 1) - margin, hi = c(0, 1) + margin)
-  p <- ggplot2::ggplot() +
-    ggplot2::geom_ribbon(
+  p <- ggplot2::ggplot()
+  # The inspection band only where a margin applies (the legacy estimator).
+  if (is.numeric(margin) && length(margin) == 1L && is.finite(margin)) {
+    band <- data.frame(x = c(0, 1), lo = c(0, 1) - margin, hi = c(0, 1) + margin)
+    p <- p + ggplot2::geom_ribbon(
       data = band,
       ggplot2::aes(x = .data[["x"]], ymin = .data[["lo"]], ymax = .data[["hi"]]),
       fill = "grey88", alpha = 0.7
-    ) +
+    )
+  }
+  p <- p +
     ggplot2::geom_abline(
       slope = 1, intercept = 0, linetype = "dashed",
       colour = .phontrast_ink_muted, linewidth = 0.45
@@ -129,41 +138,69 @@ autoplot.phontrast_ranking <- function(object, ...) {
   plot_rank_agreement(object, ...)
 }
 
-#' Inspect one speaker's contrast across bandwidths
+#' Inspect one contrast across bandwidths
 #'
-#' Redraws a single speaker from a \code{rank_contrasts()} ranking with
+#' Redraws one speaker's contrast (or any one two-category contrast) with
 #' \code{plot_contrast()}'s distribution-aware layers, one panel per kernel
-#' bandwidth, so a flagged or set-aside speaker can be inspected the way the
-#' protocol asks: at half, at the selected, and at twice the diagonal Scott
-#' bandwidth (the smoothing used by the bandwidth check, pooled over the pair
-#' when the ranking's \code{estimator$bracket_bw} is \code{"scott.pooled"}).
+#' bandwidth, at half, at the selected, and at twice the bandwidth by default.
 #' Each panel is labelled with the Jensen-Shannon distance and shared mass at
-#' that bandwidth, computed with the ranking's estimator method (so the x0.5
-#' and x2 panels repeat the ranking's \code{sqrt_jsd_half} and
-#' \code{sqrt_jsd_double}), and with the speaker's Pillai trace, which takes
-#' no bandwidth;
-#' the subtitle restates the reported ranks, the rank difference, and the
-#' outcome of the bandwidth check. The tokens come from the ranking itself
-#' (\code{attr(ranking, "protocol")$data}), so no further data is needed.
+#' that bandwidth, computed with the estimator's method, and with the Pillai
+#' trace, which takes no bandwidth.
 #'
-#' @param ranking A \code{phontrast_ranking} object from
-#'   \code{rank_contrasts()}.
-#' @param group String; the speaker (a value of \code{ranking$group}) to
-#'   inspect.
-#' @param features Features to display: by default the ranking's own features,
-#'   which must number one or two. For a ranking in more than two dimensions,
-#'   name two of its features here; the annotated metrics are still computed
-#'   on all of the ranking's features.
+#' \code{inspect_contrast()} takes either a data frame of tokens, the
+#' replacement workflow for the deprecated \code{rank_contrasts()}, or a
+#' \code{rank_contrasts()} ranking.
+#'
+#' \describe{
+#'   \item{A data frame}{Name the \code{features} to display (one or two),
+#'     the \code{category_col}, and, to pick one speaker out of several,
+#'     \code{group_col} and \code{group}. The metrics are computed on
+#'     \code{metric_features} (default: the displayed features) with
+#'     \code{estimator} (default:
+#'     \code{recommended_estimator(length(metric_features))}, the Monte-Carlo
+#'     settings), and the panels scale the estimator's bracket bandwidth
+#'     (\code{estimator$bracket_bw}; by default each category's own plug-in
+#'     bandwidth, so the x1 panel repeats the reported estimate).}
+#'   \item{A ranking}{The tokens, features, and estimator come from the
+#'     ranking itself (\code{attr(ranking, "protocol")}), so no further data
+#'     is needed; \code{group} names the speaker. The panels scale the
+#'     ranking's bracket bandwidth, so the x0.5 and x2 panels repeat its
+#'     \code{sqrt_jsd_half} and \code{sqrt_jsd_double}, and the subtitle
+#'     restates the reported ranks and the bandwidth check.}
+#' }
+#'
+#' @param ranking A data frame of tokens, or a \code{phontrast_ranking} object
+#'   from \code{rank_contrasts()}.
+#' @param group For a ranking, the speaker (a value of \code{ranking$group}) to
+#'   inspect. For a data frame with \code{group_col}, the group to inspect (as
+#'   \code{phontrast()} labels it); omit it without \code{group_col}.
+#' @param features Features to display, one or two. For a ranking, by default
+#'   the ranking's own features, which must then number one or two; for a
+#'   ranking in more than two dimensions name two of its features here (the
+#'   annotated metrics are still computed on all of them). For a data frame,
+#'   required.
 #' @param bw_scales Positive bandwidth multipliers, one panel each (default
 #'   \code{c(0.5, 1, 2)}).
 #' @param levels,points,overlap,grid_n,point_alpha,point_size,reverse_x,reverse_y
 #'   As in \code{plot_contrast()}.
+#' @param category_col Data frame only: string; the column with the two
+#'   categories.
+#' @param group_col Data frame only: optional character vector of grouping
+#'   columns (for example the speaker column).
+#' @param metric_features Data frame only: the features the annotated metrics
+#'   are computed on (default: \code{features}); must include the displayed
+#'   features.
+#' @param estimator Data frame only: kernel estimator settings as returned by
+#'   \code{recommended_estimator()} (default:
+#'   \code{recommended_estimator(length(metric_features))}).
+#' @param eval_seed Data frame only: optional integer seed for an evaluation
+#'   subsample (\code{estimator$eval_n}).
 #'
 #' @return A \pkg{ggplot2} plot object. The per-panel metrics are attached as
 #'   \code{attr(p, "inspect_metrics")}.
 #'
-#' @seealso \code{rank_contrasts()}, \code{plot_rank_agreement()},
-#'   \code{plot_contrast()}.
+#' @seealso \code{phontrast()}, \code{plot_contrast()},
+#'   \code{percentile_rank()}, \code{rank_contrasts()}.
 #'
 #' @examples
 #' set.seed(2026)
@@ -176,14 +213,13 @@ autoplot.phontrast_ranking <- function(object, ...) {
 #'     f2 = c(rnorm(50, 1900, 120), rnorm(50, 1900 - gaps[i], 120))
 #'   )
 #' }))
-#' ranking <- rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker",
-#'                           bw_check = FALSE)
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
-#'   inspect_contrast(ranking, "s04")
+#'   inspect_contrast(cohort, "s04", features = c("f1", "f2"),
+#'                    category_col = "vowel", group_col = "speaker")
 #' }
 #' @export
 inspect_contrast <- function(ranking,
-                             group,
+                             group = NULL,
                              features = NULL,
                              bw_scales = c(0.5, 1, 2),
                              levels = c(0.5, 0.8, 0.95),
@@ -193,26 +229,31 @@ inspect_contrast <- function(ranking,
                              point_alpha = 0.55,
                              point_size = 1.6,
                              reverse_x = FALSE,
-                             reverse_y = FALSE) {
+                             reverse_y = FALSE,
+                             category_col = NULL,
+                             group_col = NULL,
+                             metric_features = NULL,
+                             estimator = NULL,
+                             eval_seed = NULL) {
   .require_ggplot2()
-  .check_ranking(ranking)
-  pa <- attr(ranking, "protocol")
-  if (!is.character(group) || length(group) != 1L || !group %in% ranking$group) {
-    stop(
-      "`group` must be one of the ranked groups: ",
-      paste(utils::head(ranking$group, 10L), collapse = ", "),
-      if (nrow(ranking) > 10L) ", ..." else "", ".",
-      call. = FALSE
+  src <- if (inherits(ranking, "phontrast_ranking")) {
+    if (!is.null(category_col) || !is.null(group_col) || !is.null(metric_features) ||
+        !is.null(estimator) || !is.null(eval_seed)) {
+      stop(
+        "`category_col`, `group_col`, `metric_features`, `estimator`, and ",
+        "`eval_seed` apply to a data frame only; a ranking carries its own.",
+        call. = FALSE
+      )
+    }
+    .inspect_source_ranking(ranking, group, features)
+  } else if (is.data.frame(ranking)) {
+    .inspect_source_data(
+      ranking, group, features, category_col, group_col, metric_features,
+      estimator, eval_seed
     )
-  }
-  if (is.null(features)) {
-    features <- pa$features
-  }
-  if (!is.character(features) || !length(features) || length(features) > 2L ||
-      !all(features %in% pa$features)) {
+  } else {
     stop(
-      "`features` must name one or two of the ranking's features (",
-      paste(pa$features, collapse = ", "), ") to display.",
+      "`ranking` must be a data frame of tokens or the result of rank_contrasts().",
       call. = FALSE
     )
   }
@@ -227,16 +268,15 @@ inspect_contrast <- function(ranking,
   .check_plot_number(point_alpha, "point_alpha", lower = 0, upper = 1)
   .check_plot_number(point_size, "point_size", lower = 0)
   .check_contrast_levels(levels)
+  features <- src$display
   d <- length(features)
   grid_n <- .check_contrast_grid_n(grid_n, d)
 
-  data <- pa$data
-  category_col <- pa$category_col
-  levs <- .two_levels(data[[category_col]], "category_col")
-  df_g <- .split_groups(data, pa$group_col)[[group]]
-  row <- as.data.frame(ranking)[ranking$group == group, , drop = FALSE]
-  est <- .check_estimator_spec(pa$estimator)
-  pool_bw <- identical(est$bracket_bw, "scott.pooled")
+  df_g <- src$df_g
+  category_col <- src$category_col
+  levs <- .two_levels(df_g[[category_col]], "category_col")
+  est <- src$est
+  br <- .bracket_bandwidth(est)
 
   # ---- one panel per bandwidth, drawn and scored at that bandwidth ----
   layer <- list(curves = list(), regions = list(), ov = list(), tokens = list())
@@ -246,21 +286,21 @@ inspect_contrast <- function(ranking,
     panel <- sprintf("bandwidth x%s", format(s))
     comp <- .contrast_panel_data(
       df_g = df_g, features = features, category_col = category_col,
-      levs = levs, density = "kde", bw = "scott.diag", levels = levels,
-      grid_n = grid_n, label = panel, bw_scale = s, pool_bw = pool_bw
+      levs = levs, density = "kde", bw = br$bw, levels = levels,
+      grid_n = grid_n, label = panel, bw_scale = s, pool_bw = br$pool_bw
     )
     layer$curves[[panel]] <- comp$curves
     layer$regions[[panel]] <- comp$regions
     layer$ov[[panel]] <- comp$ov
     layer$tokens[[panel]] <- comp$tokens
     metrics[[i]] <- .inspect_panel_metrics(
-      df_g = df_g, features = pa$features, category_col = category_col,
-      est = est, bw_scale = s, pool_bw = pool_bw, eval_seed = pa$eval_seed,
-      panel = panel
+      df_g = df_g, features = src$metric_features, category_col = category_col,
+      est = est, bw = br$bw, bw_scale = s, pool_bw = br$pool_bw,
+      eval_seed = src$eval_seed, panel = panel
     )
   }
   metrics <- do.call(rbind, metrics)
-  metrics$pillai <- row$pillai
+  metrics$pillai <- src$pillai
   rownames(metrics) <- NULL
 
   curves <- do.call(rbind, layer$curves)
@@ -312,22 +352,138 @@ inspect_contrast <- function(ranking,
   p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[".group"]]))
 
   counts <- table(factor(df_g[[category_col]], levels = levs))
+  n_metric <- length(src$metric_features)
   p <- p + ggplot2::labs(
-    title = group,
-    subtitle = .inspect_subtitle(row, pa),
+    title = src$title,
+    subtitle = src$subtitle,
     caption = paste0(
-      "density: kde (bw = ", if (pool_bw) "pooled " else "", "scott.diag x",
+      "density: kde (", est$method, " estimator; bw = ",
+      if (isTRUE(br$pool_bw)) "pooled " else "", br$bw, " x",
       paste(vapply(bw_scales, format, character(1)), collapse = "/"), ")",
       if (d == 2L) paste0("; regions: ", paste0(round(100 * levels), "%", collapse = "/"),
                           " highest-density") else "",
       "; n: ", paste(levs, as.integer(counts), collapse = ", "),
-      "; metrics on ", pa$d, " feature", if (pa$d == 1L) "" else "s",
-      " (", paste(pa$features, collapse = ", "), ")"
+      "; metrics on ", n_metric, " feature", if (n_metric == 1L) "" else "s",
+      " (", paste(src$metric_features, collapse = ", "), ")"
     )
   )
   p <- .phontrast_style(p, fill = (d == 1L))
   attr(p, "inspect_metrics") <- metrics
   p
+}
+
+# What inspect_contrast() draws, from a rank_contrasts() ranking.
+.inspect_source_ranking <- function(ranking, group, features) {
+  .check_ranking(ranking)
+  pa <- attr(ranking, "protocol")
+  if (!is.character(group) || length(group) != 1L || !group %in% ranking$group) {
+    stop(
+      "`group` must be one of the ranked groups: ",
+      paste(utils::head(ranking$group, 10L), collapse = ", "),
+      if (nrow(ranking) > 10L) ", ..." else "", ".",
+      call. = FALSE
+    )
+  }
+  if (is.null(features)) {
+    features <- pa$features
+  }
+  if (!is.character(features) || !length(features) || length(features) > 2L ||
+      !all(features %in% pa$features)) {
+    stop(
+      "`features` must name one or two of the ranking's features (",
+      paste(pa$features, collapse = ", "), ") to display.",
+      call. = FALSE
+    )
+  }
+  row <- as.data.frame(ranking)[ranking$group == group, , drop = FALSE]
+  list(
+    df_g = .split_groups(pa$data, pa$group_col)[[group]],
+    display = features,
+    metric_features = pa$features,
+    category_col = pa$category_col,
+    est = .check_estimator_spec(pa$estimator),
+    eval_seed = pa$eval_seed,
+    pillai = row$pillai,
+    title = group,
+    subtitle = .inspect_subtitle(row, pa)
+  )
+}
+
+# What inspect_contrast() draws, from a data frame of tokens.
+.inspect_source_data <- function(data, group, features, category_col, group_col,
+                                 metric_features, estimator, eval_seed) {
+  if (is.null(features)) {
+    stop("`features` must name the one or two features to display.", call. = FALSE)
+  }
+  if (is.null(metric_features)) {
+    metric_features <- features
+  }
+  if (!is.character(category_col) || length(category_col) != 1L) {
+    stop("`category_col` must name the column with the two categories.", call. = FALSE)
+  }
+  .validate_metric_inputs(data, metric_features, category_col, group_col)
+  group_col <- .check_group_cols(group_col)
+  if (!is.character(features) || !length(features) || length(features) > 2L ||
+      !all(features %in% metric_features)) {
+    stop(
+      "`features` must name one or two of the metric features (",
+      paste(metric_features, collapse = ", "), ") to display.",
+      call. = FALSE
+    )
+  }
+  if (is.null(estimator)) {
+    estimator <- recommended_estimator(length(metric_features))
+  }
+  est <- .check_estimator_spec(estimator)
+  df <- .metric_data(data, c(group_col, category_col, metric_features))
+  .check_numeric_features(df, metric_features)
+  if (is.null(group_col)) {
+    if (!is.null(group)) {
+      stop("`group` needs `group_col`, the column(s) it is a value of.", call. = FALSE)
+    }
+    df_g <- df
+    title <- NULL
+  } else {
+    groups <- .split_groups(df, group_col)
+    if (!is.character(group) || length(group) != 1L || !group %in% names(groups)) {
+      stop(
+        "`group` must be one of the groups of `group_col`: ",
+        paste(utils::head(names(groups), 10L), collapse = ", "),
+        if (length(groups) > 10L) ", ..." else "", ".",
+        call. = FALSE
+      )
+    }
+    df_g <- groups[[group]]
+    title <- group
+  }
+  counts <- .observed_category_counts(df_g[[category_col]])
+  if (length(counts) != 2L) {
+    stop("The contrast must have exactly two observed categories.", call. = FALSE)
+  }
+  main <- .protocol_kernel(
+    df_g = df_g, features = metric_features, category_col = category_col,
+    est = est, bw = est$bw, bw_scale = 1, eval_seed = eval_seed,
+    with_overlap = TRUE, metric = "inspect_contrast()"
+  )
+  pillai <- tryCatch(
+    pillai_overlap(df_g, metric_features, category_col)$pillai,
+    error = function(e) NA_real_
+  )
+  fmt <- function(x) ifelse(is.finite(x), sprintf("%.2f", x), "NA")
+  list(
+    df_g = df_g,
+    display = features,
+    metric_features = metric_features,
+    category_col = category_col,
+    est = est,
+    eval_seed = eval_seed,
+    pillai = pillai,
+    title = title,
+    subtitle = sprintf(
+      "reported sqrt(JSD) %s (%s, bw = %s x1), Pillai %s, shared mass %s",
+      fmt(main$sqrt_jsd), est$method, est$bw, fmt(pillai), fmt(main$shared_mass)
+    )
+  )
 }
 
 # ---- helpers -----------------------------------------------------------------
@@ -344,31 +500,38 @@ inspect_contrast <- function(ranking,
   invisible(ranking)
 }
 
-.ranking_status_levels <- c("agrees", "flagged", "set aside", "flag not readable")
+.ranking_status_levels <- c("agrees", "flagged", "set aside", "flag not readable",
+                            "no flag (mc)")
 
-.ranking_status <- function(df) {
+# On the Monte-Carlo estimator no flag is calibrated, so every ranked speaker
+# is "no flag (mc)"; the legacy statuses are those of phontrast 2.5.1.
+.ranking_status <- function(df, legacy = TRUE) {
+  if (!legacy) {
+    return(factor(rep("no flag (mc)", nrow(df)), levels = "no flag (mc)"))
+  }
   status <- rep("agrees", nrow(df))
   status[is.na(df$flag)] <- "flag not readable"
   status[df$flag %in% TRUE] <- "flagged"
   if ("set_aside" %in% names(df)) {
     status[df$set_aside %in% TRUE] <- "set aside"
   }
-  factor(status, levels = .ranking_status_levels)
+  factor(status, levels = .ranking_status_levels[1:4])
 }
 
 .ranking_status_colours <- function() {
   stats::setNames(
-    unname(.phontrast_colors[c("blue", "vermillion", "orange", "grey")]),
+    unname(.phontrast_colors[c("blue", "vermillion", "orange", "grey", "blue")]),
     .ranking_status_levels
   )
 }
 
 .ranking_status_shapes <- function() {
-  stats::setNames(c(16, 16, 4, 1), .ranking_status_levels)
+  stats::setNames(c(16, 16, 4, 1, 16), .ranking_status_levels)
 }
 
 .ranking_caption <- function(df, pa) {
   fmt_floor <- function(f) if (is.finite(f)) format(f) else "none"
+  legacy <- identical(pa$estimator$method, "legacy")
   at_ceiling <- df$group[df$at_ceiling %in% TRUE]
   parts <- c(
     sprintf("k = %d ranked", pa$k),
@@ -376,25 +539,32 @@ inspect_contrast <- function(ranking,
       sprintf("at ceiling (sqrt(JSD) >= %s, not drawn): %s", format(pa$ceiling),
               paste(at_ceiling, collapse = ", "))
     },
-    sprintf("margin %s", format(pa$margin)),
-    sprintf("d = %d: rank floor %s, flag floor %s tokens per category", pa$d,
-            fmt_floor(pa$floors$rank_floor), fmt_floor(pa$floors$flag_floor)),
+    if (legacy) sprintf("margin %s", format(pa$margin)) else "no flag (margin not calibrated on mc)",
+    if (legacy) {
+      sprintf("d = %d: rank floor %s, flag floor %s tokens per category", pa$d,
+              fmt_floor(pa$floors$rank_floor), fmt_floor(pa$floors$flag_floor))
+    } else {
+      sprintf("d = %d: rank floor %s tokens per category", pa$d,
+              fmt_floor(pa$floors$rank_floor))
+    },
     sprintf("kernel %s %s/%s", pa$estimator$method,
             pa$estimator$bw, pa$estimator$engine),
-    if (isTRUE(pa$bw_check)) {
+    if (!isTRUE(pa$bw_check)) {
+      "bandwidth check not run"
+    } else if (legacy) {
       sprintf("bandwidth check x0.5/x2: %d set aside", sum(df$set_aside %in% TRUE))
     } else {
-      "bandwidth check not run"
+      "bandwidth check x0.5/x2 reported, nothing set aside"
     }
   )
   paste(parts, collapse = "; ")
 }
 
-.inspect_panel_metrics <- function(df_g, features, category_col, est, bw_scale,
-                                   pool_bw, eval_seed, panel) {
+.inspect_panel_metrics <- function(df_g, features, category_col, est, bw,
+                                   bw_scale, pool_bw, eval_seed, panel) {
   m <- .protocol_kernel(
     df_g = df_g, features = features, category_col = category_col, est = est,
-    bw = "scott.diag", bw_scale = bw_scale, pool_bw = pool_bw,
+    bw = bw, bw_scale = bw_scale, pool_bw = pool_bw,
     eval_seed = eval_seed, with_overlap = TRUE, metric = "inspect_contrast()"
   )
   data.frame(
@@ -408,13 +578,16 @@ inspect_contrast <- function(ranking,
 
 .inspect_subtitle <- function(row, pa) {
   fmt <- function(x) ifelse(is.finite(x), sprintf("%.2f", x), "NA")
+  legacy <- identical(pa$estimator$method, "legacy")
   if (isTRUE(row$at_ceiling)) {
     first <- sprintf(
       "reported sqrt(JSD) %s: at ceiling, excluded from rank comparisons; Pillai %s; shared mass %s",
       fmt(row$sqrt_jsd), fmt(row$pillai), fmt(row$shared_mass)
     )
   } else {
-    verdict <- if (is.na(row$flag)) {
+    verdict <- if (!legacy) {
+      "no flag on mc"
+    } else if (is.na(row$flag)) {
       "flag not readable"
     } else if (isTRUE(row$flag)) {
       "flagged"
@@ -437,7 +610,7 @@ inspect_contrast <- function(ranking,
       "bandwidth check: rank shift %+.2f%s, %s",
       row$bw_shift,
       if (isTRUE(row$sign_change)) ", rank difference changes sign" else "",
-      if (isTRUE(row$set_aside)) "set aside" else "not set aside"
+      if (!legacy) "nothing set aside on mc" else if (isTRUE(row$set_aside)) "set aside" else "not set aside"
     )
   }
   paste0(first, "\n", second)

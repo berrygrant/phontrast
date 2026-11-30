@@ -15,8 +15,8 @@ plot_rank_agreement(
 \code{rank_contrasts()}.}
 
 \item{label}{Which speakers to name on the plot: \code{"flagged"}
-(default: flagged or set-aside speakers), \code{"all"}, or
-\code{"none"}.}
+(default: flagged or set-aside speakers; none on the Monte-Carlo
+estimator), \code{"all"}, or \code{"none"}.}
 
 \item{base_size}{Base font size passed to \code{theme_phontrast()}.}
 }
@@ -24,14 +24,19 @@ plot_rank_agreement(
 A \pkg{ggplot2} plot object.
 }
 \description{
-Draws step 3 of the ranking protocol behind \code{rank_contrasts()}: each
-speaker's Pillai percentile rank against its Jensen-Shannon distance
-percentile rank, the identity line on which the two measures agree, and the
-inspection band of \code{margin} either side of it. Speakers outside the
-band are flagged; speakers the bandwidth check set aside are crossed;
-speakers whose flag may not be read at this sample size and dimensionality
-are hollow. Speakers at the \eqn{\sqrt{JSD}} ceiling have no rank and are
-listed in the caption instead of drawn.
+Draws a \code{rank_contrasts()} ranking: each speaker's Pillai percentile
+rank against its Jensen-Shannon distance percentile rank, and the identity
+line on which the two measures agree. Speakers at the \eqn{\sqrt{JSD}}
+ceiling have no rank and are listed in the caption instead of drawn.
+Like \code{rank_contrasts()}, it is deprecated and will be removed with it.
+}
+\details{
+On the Monte-Carlo estimator no inspection band is drawn and no speaker is
+flagged or set aside, because no margin is calibrated on it (see
+\code{rank_contrasts()}). For a ranking computed with the legacy estimator
+(phontrast 2.5.1) the plot is as in 2.5.1: the band of \code{margin} either
+side of the identity line, flagged speakers outside it, set-aside speakers
+crossed, and speakers whose flag may not be read hollow.
 }
 \examples{
 set.seed(2026)
@@ -44,8 +49,9 @@ cohort <- do.call(rbind, lapply(seq_along(gaps), function(i) {
     f2 = c(rnorm(50, 1900, 120), rnorm(50, 1900 - gaps[i], 120))
   )
 }))
-ranking <- rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker",
-                          bw_check = FALSE)
+ranking <- suppressWarnings(
+  rank_contrasts(cohort, c("f1", "f2"), "vowel", "speaker", bw_check = FALSE)
+)
 if (requireNamespace("ggplot2", quietly = TRUE)) {
   plot_rank_agreement(ranking, label = "all")
 }
