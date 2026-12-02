@@ -378,7 +378,7 @@ To install the latest tagged GitHub release instead, use:
 
 ```r
 # install.packages("remotes")
-remotes::install_github("berrygrant/phontrast@v2.5.1")
+remotes::install_github("berrygrant/phontrast@v2.6.0")
 ```
 
 For the current development version, use:
